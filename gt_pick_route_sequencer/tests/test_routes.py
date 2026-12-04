@@ -537,6 +537,26 @@ class TestPickingRoutes(RouteCase):
         with self.assertRaisesRegex(UserError, 'Only fresh drafts'):
             plan.action_apply_route()
 
+    def test_actual_serial_reservation_snapshot(self):
+        picking, _ = self.fixture()
+        product = self.env['product.product'].create({'name': 'Serial route product', 'is_storable': True, 'tracking': 'serial'})
+        lot = self.env['stock.lot'].create({'name': 'ROUTE-SERIAL-001', 'product_id': product.id, 'company_id': picking.company_id.id})
+        source = picking.move_line_ids[0].location_id
+        self.env['stock.quant']._update_available_quantity(product, source, 1, lot_id=lot)
+        move = self.env['stock.move'].with_user(self.manager).create({
+            'picking_id': picking.id, 'product_id': product.id, 'product_uom_qty': 1,
+            'uom_id': product.uom_id.id, 'location_id': source.id, 'location_dest_id': picking.location_dest_id.id})
+        picking.action_confirm()
+        picking.action_assign()
+        self.assertEqual(move.move_line_ids.lot_id, lot)
+        before = self.stock_snapshot(picking)
+        plan = self.generate(picking)
+        plan.action_apply_route()
+        serial_lines = plan.line_ids.filtered(lambda l: l.move_identity_snapshot == move.id)
+        self.assertEqual(len(serial_lines), 2)
+        self.assertTrue(all(l.lot_name_snapshot == 'ROUTE-SERIAL-001' and l.reserved_quantity == 1 for l in serial_lines))
+        self.assertEqual(before, self.stock_snapshot(picking))
+
 
 class TestEngine(RouteCase):
     def test_randomized_paths_against_independent_floyd_warshall(self):
