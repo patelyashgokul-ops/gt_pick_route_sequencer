@@ -5,6 +5,7 @@ import pytz
 
 from odoo import fields
 from odoo.exceptions import AccessError, ValidationError
+from odoo.tests.common import new_test_user
 
 from .common import RouteCase
 from . import test_routes
@@ -168,6 +169,12 @@ class TestDashboard(RouteCase):
         full = dict(jan, end='2024-02-29')
         self.assertEqual(self.analytics().get_drilldown(full, 'savings')['domain'][0][2], second.ids)
         self.assertEqual(sum(r['saved_m'] for r in self.analytics().get_dashboard(full)['trend']), second.distance_saved_m)
+        picking.move_line_ids[0].quantity = 0.25
+        with patch.object(fields.Datetime, 'now', return_value=datetime(2024, 2, 5, 12)):
+            third = self.generate(picking)
+            third.action_apply_route()
+        self.assertEqual(third.applied_at, second.applied_at)
+        self.assertEqual(self.analytics().get_drilldown(full, 'savings')['domain'][0][2], third.ids)
 
     def test_restricted_stock_and_orphan_scope(self):
         picking, _ = self.fixture()
@@ -178,6 +185,45 @@ class TestDashboard(RouteCase):
             'operation': 'r', 'domain': str([('id', '!=', picking.id)])})
         self.assertEqual(self.analytics(self.supervisor).get_dashboard()['metrics']['publications'], 0)
         self.assertEqual(self.analytics(self.supervisor).get_drilldown({}, 'savings')['domain'][0][2], [])
+
+    def test_multi_company_and_no_route_role(self):
+        outsider = new_test_user(self.env, login='dashboard_stock_only', groups='stock.group_stock_user')
+        with self.assertRaises(AccessError):
+            self.analytics(outsider).get_dashboard()
+        self.manager.write({'company_ids': [(4, self.company_b.id)]})
+        original = self.env, self.manager, self.warehouse, self.company_a
+        try:
+            self.env = self.env['stock.picking'].with_company(self.company_b).env
+            self.manager = self.manager.with_company(self.company_b)
+            self.warehouse = self.warehouse_b1
+            self.company_a = self.company_b
+            picking, _ = self.fixture()
+            plan = self.generate(picking)
+            plan.action_apply_route()
+        finally:
+            self.env, self.manager, self.warehouse, self.company_a = original
+        company_a = self.analytics(self.supervisor).get_dashboard()
+        self.assertEqual(company_a['metrics']['publications'], 0)
+        both = self.analytics().with_context(allowed_company_ids=[self.company_a.id, self.company_b.id])
+        b = both.get_dashboard({'company_ids': [self.company_b.id]})
+        self.assertEqual(b['metrics']['saved_m'], 20)
+        self.assertEqual(b['metrics']['publications'], 1)
+        self.assertEqual(both.get_dashboard({'company_ids': [self.company_a.id, self.company_b.id]})['metrics']['saved_m'], 20)
+        with self.assertRaises(AccessError):
+            both.get_dashboard({'company_ids': [self.company_a.id], 'warehouse_ids': [self.warehouse_b1.id]})
+
+    def test_orphan_and_child_rule_isolation(self):
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        plan.action_apply_route()
+        picking.action_cancel()
+        picking.unlink()
+        self.assertEqual(self.analytics(self.supervisor).get_dashboard()['metrics']['publications'], 0)
+        self.assertEqual(self.analytics().get_drilldown({}, 'savings')['domain'][0][2], plan.ids)
+        self.env['ir.access'].create({'name': 'Dashboard restricted child',
+            'model_id': self.env['ir.model']._get_id('gt.pick.route.line'),
+            'operation': 'r', 'domain': str([('plan_id', '!=', plan.id)])})
+        self.assertEqual(self.analytics().get_dashboard()['metrics']['publications'], 0)
 
     def test_zero_and_weighted_formulas(self):
         self.assertEqual(totals([])['improvement'], 0)
