@@ -1,4 +1,5 @@
 import copy
+import random
 from contextlib import closing
 from unittest.mock import patch
 
@@ -49,6 +50,7 @@ class TestPickingRoutes(RouteCase):
 
     def stock_snapshot(self, picking):
         self.env.flush_all()
+        self.env.invalidate_all()  # Compare fresh standard ordering, not stale relation caches.
         return {
             'valuation_record_counts': {model: self.env[model].search_count([])
                                         for model in ('stock.valuation.layer', 'account.move') if model in self.env.registry},
@@ -469,6 +471,74 @@ class TestPickingRoutes(RouteCase):
 
 
 class TestEngine(RouteCase):
+    def test_randomized_paths_against_independent_floyd_warshall(self):
+        generator = random.Random(5503)
+        for case in range(30):
+            count = generator.randint(3, 12)
+            nodes = [{'id': i, 'code': str(i), 'x': i, 'y': 0} for i in range(count)]
+            edges = [{'id': i, 'from': i - 1, 'to': i, 'mm': generator.randint(1, 20000)} for i in range(1, count)]
+            for a in range(count):
+                for b in range(a + 2, count):
+                    if generator.random() < 0.2:
+                        edges.append({'id': len(edges) + 100, 'from': a, 'to': b, 'mm': generator.randint(1, 20000)})
+            distance = [[float('inf')] * count for _ in range(count)]
+            for i in range(count):
+                distance[i][i] = 0
+            for edge in edges:
+                a, b = edge['from'], edge['to']
+                distance[a][b] = distance[b][a] = min(distance[a][b], edge['mm'])
+            for middle in range(count):
+                for a in range(count):
+                    for b in range(count):
+                        distance[a][b] = min(distance[a][b], distance[a][middle] + distance[middle][b])
+            source = {'layout': {'nodes': nodes, 'edges': edges, 'speed': 1.25, 'start': 0, 'finish': count - 1,
+                                 'bins': [{'location_id': i + 100, 'location_name': str(i), 'node_id': i, 'priority': 10} for i in range(count)]},
+                      'lines': [{'id': i + 1, 'position': i + 1, 'source_location_id': generator.randrange(count) + 100} for i in range(20)]}
+            with self.subTest(case=case):
+                result = engine.calculate(source)
+                self.assertLessEqual(result['suggested']['mm'], result['original']['mm'])
+                for route in ('original', 'suggested'):
+                    for leg in result[route]['legs']:
+                        self.assertEqual(leg['mm'], distance[leg['nodes'][0]['id']][leg['nodes'][-1]['id']])
+
+    def test_unreachable_and_configuration_limits(self):
+        source = {'layout': {'nodes': [{'id': 1, 'code': 'S', 'x': 0, 'y': 0}, {'id': 2, 'code': 'X', 'x': 1, 'y': 0}],
+                             'edges': [], 'bins': [{'location_id': 1, 'location_name': 'A', 'node_id': 2, 'priority': 10}],
+                             'start': 1, 'finish': 1, 'speed': 1},
+                  'lines': [{'id': 1, 'position': 1, 'source_location_id': 1}]}
+        with self.assertRaises(engine.RouteError) as result:
+            engine.calculate(source)
+        self.assertEqual(result.exception.code, 'UNREACHABLE_STOP')
+        source['layout']['bins'] = []
+        with self.assertRaises(engine.RouteError) as result:
+            engine.calculate(source)
+        self.assertEqual(result.exception.code, 'MISSING_BIN_MAPPING')
+        source['lines'] *= 5001
+        with self.assertRaises(engine.RouteError) as result:
+            engine.calculate(source)
+        self.assertEqual(result.exception.code, 'CALCULATION_LIMIT_EXCEEDED')
+
+    def test_baseline_fallback_preserves_repeated_visits(self):
+        # This crafted symmetric graph has a poor nearest-neighbour route when
+        # improvement budget is zero. The known valid baseline must be retained.
+        randomizer = random.Random(55)
+        found = False
+        for _ in range(100):
+            edges = [{'id': a * 8 + b, 'from': a, 'to': b, 'mm': randomizer.randint(1, 100)}
+                     for a in range(8) for b in range(a + 1, 8)]
+            source = {'layout': {'nodes': [{'id': i, 'code': str(i), 'x': i, 'y': 0} for i in range(8)],
+                                 'edges': edges, 'start': 0, 'finish': 0, 'speed': 1,
+                                 'bins': [{'location_id': i, 'location_name': str(i), 'node_id': i, 'priority': 10} for i in range(1, 8)]},
+                      'lines': [{'id': i + 1, 'position': i + 1, 'source_location_id': loc} for i, loc in enumerate([1, 2, 3, 2, 4, 5, 6, 7])]}
+            with patch.object(engine, 'MAX_EVALUATIONS', 0):
+                result = engine.calculate(source)
+            if result['selection_reason'] == 'baseline_fallback':
+                self.assertEqual(result['suggested'], result['original'])
+                self.assertEqual(len(result['suggested']['stops']), 8)
+                found = True
+                break
+        self.assertTrue(found, 'Known seed must exercise fallback including repeated baseline visits')
+
     def test_pure_engine_zero_shared_repeated_and_integrity(self):
         source = {'layout': {'nodes': [{'id': 1, 'code': 'S', 'x': 0, 'y': 0}], 'edges': [],
                              'bins': [{'location_id': 1, 'location_name': 'A', 'node_id': 1, 'priority': 10},

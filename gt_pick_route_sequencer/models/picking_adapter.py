@@ -67,7 +67,7 @@ class PickingAdapter(models.AbstractModel):
             fail('NO_RESERVED_OPERATIONS', 'There are no positive reserved detailed operations. Reserve stock using the standard workflow.')
         if len(lines) > engine.MAX_LINES:
             fail('CALCULATION_LIMIT_EXCEEDED', 'At most 5000 eligible detailed operations are supported.')
-        if any(l.move_id not in moves or l.state in ('draft', 'done', 'cancel')
+        if any(l.quantity_product_uom <= 0 or l.move_id not in moves or l.state in ('draft', 'done', 'cancel')
                or l.product_id != l.move_id.product_id or l.company_id != picking.company_id
                or l.move_id._should_bypass_reservation(l.location_id) for l in lines):
             fail('UNSUPPORTED_OPERATION', 'Positive lines include unsupported, unrelated or bypass-reservation operations.')
