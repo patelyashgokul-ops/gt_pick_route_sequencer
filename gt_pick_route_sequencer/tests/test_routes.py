@@ -469,6 +469,60 @@ class TestPickingRoutes(RouteCase):
                 self.generate(picking)
         self.assertFalse(picking.gt_route_plan_ids)
 
+    def test_actual_uom_normalized_coverage(self):
+        picking, _ = self.fixture()
+        move = picking.move_ids[0]
+        dozen = self.env['uom.uom'].create({'name': 'Picking dozen', 'relative_uom_id': move.uom_id.id, 'relative_factor': 12})
+        move.product_id.with_user(self.env.user).uom_ids = [(4, dozen.id)]
+        self.env['stock.quant']._update_available_quantity(move.product_id, move.location_id, 5)
+        move.product_uom_qty = 6
+        picking.action_assign()
+        line = move.move_line_ids[0]
+        line.write({'uom_id': dozen.id, 'quantity': 0.5})
+        plan = self.generate(picking)
+        row = plan.coverage_ids.filtered(lambda c: c.move_identity_snapshot == move.id)
+        self.assertEqual((row.required_quantity, row.reserved_quantity, row.coverage_percentage), (6, 6, 100))
+        entries = plan.line_ids.filtered(lambda l: l.move_line_identity_snapshot == line.id)
+        self.assertEqual(entries.mapped('reserved_quantity'), [0.5, 0.5])
+        self.assertEqual(line.quantity_product_uom, 6)
+
+    def test_actual_repeated_stops_and_individual_line_grouping(self):
+        picking, _ = self.fixture()
+        first = picking.move_line_ids[0]
+        first.move_id.product_uom_qty = 2
+        self.env['stock.quant']._update_available_quantity(first.product_id, first.location_id, 1)
+        # A separate actual reserved detailed operation appended after C/B
+        # creates a repeated baseline A visit without editing move ordering.
+        first.copy({'quantity': 1})
+        plan = self.generate(picking)
+        self.assertEqual(plan.eligible_line_count, 4)
+        self.assertEqual(plan.original_stop_count, 4)
+        self.assertEqual(plan.suggested_stop_count, 3)
+        suggested = plan.stop_ids.filtered(lambda s: s.route_type == 'suggested' and s.location_id_snapshot == first.location_id.id)
+        self.assertEqual(len(suggested.line_ids), 2)
+        for route_type in ('original', 'suggested'):
+            self.assertEqual(set(plan.line_ids.filtered(lambda l: l.route_type == route_type).mapped('move_line_identity_snapshot')), set(picking.move_line_ids.ids))
+
+    def test_import_cannot_create_or_edit_snapshots(self):
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        result = self.env['gt.pick.route.plan'].with_user(self.manager).load(['reference'], [['Forged import']])
+        self.assertTrue(any(m['type'] == 'error' for m in result['messages']))
+        with self.assertRaises(AccessError):
+            plan.with_context(gt_route_internal=True, route_manager=True)._insert([{}], 'caller-token')
+
+    def test_missing_line_and_corrupt_result_are_not_reusable(self):
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        line = plan.line_ids[0]
+        self.cr.execute('DELETE FROM gt_pick_route_line WHERE id=%s', [line.id])
+        self.env.invalidate_all()
+        self.assertIn('ROUTE_INTEGRITY_FAILURE', plan._check_route_freshness()['reason_codes'])
+        replacement = self.generate(picking)
+        self.assertNotEqual(plan.id, replacement.id)
+        self.assertEqual(replacement.revision, 2)
+        self.assertTrue(replacement._check_route_freshness()['applicable'])
+
 
 class TestEngine(RouteCase):
     def test_randomized_paths_against_independent_floyd_warshall(self):
