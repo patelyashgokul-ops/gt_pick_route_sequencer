@@ -6,4 +6,6 @@ Includes independent warehouse geometry/revisions, explicit walking graphs, dete
 
 Phase 6 adds customer installation/configuration/user/support guides, the complete demo request URI, controlled staging and exact archive verification utilities, and release evidence. Commercial presentation remains subject to publisher approval. Consult the release report for executed results and remaining gates; this note does not declare publication readiness.
 
+The layout state is read-only in the native form so new layouts can be saved without submitting protected workflow metadata. Server-side rejection of direct state writes/imports is preserved.
+
 Back up before module updates. Uninstall/reinstall may delete custom history. No cross-major-version migration is supported.
