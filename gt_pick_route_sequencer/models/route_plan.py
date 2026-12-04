@@ -65,6 +65,7 @@ class Plan(models.Model):
     result_snapshot = fields.Json(required=True)
     state = fields.Selection([('draft', 'Draft'), ('blocked', 'Blocked'), ('applied', 'Applied'),
                               ('superseded', 'Superseded'), ('archived', 'Archived')], required=True, default='draft', index=True)
+    calculation_succeeded = fields.Boolean(default=True, readonly=True, copy=False)
     generated_by = fields.Many2one('res.users', ondelete='set null')
     generated_user_identity = fields.Integer(required=True)
     generated_user_name_snapshot = fields.Char(required=True)
@@ -200,6 +201,50 @@ class Plan(models.Model):
                 raise UserError('%s: %s' % (error.code, error)) from error
 
     @api.model
+    def _generate_recorded(self, picking):
+        """UI entry preserving the legacy raising generation API for callers.
+
+        Expected planning failures return immutable blocked evidence, so the
+        normal request can commit it without an independent transaction.
+        Access failures and unexpected programming failures still propagate.
+        """
+        try:
+            return self._generate(picking)
+        except UserError as error:
+            cause = error.__cause__
+            if not isinstance(cause, engine.RouteError):
+                raise
+            role(self.env, 'supervisor')
+            picking.check_access('read')
+            operation = picking.picking_type_id
+            operation.check_access('read')
+            warehouse = operation.warehouse_id
+            warehouse.check_access('read')
+            if not warehouse or picking.company_id not in self.env.companies or warehouse.company_id != picking.company_id:
+                raise AccessError('The requested route attempt is not authorized.') from error
+            with self.env.cr.savepoint():
+                self._lock(picking)
+                latest = self.search([('original_picking_id', '=', picking.id)], order='revision desc', limit=1)
+                source = {'blocked': True, 'picking': {'id': picking.id, 'company_id': picking.company_id.id,
+                          'warehouse_id': warehouse.id, 'operation_id': operation.id}}
+                values = {'reference': '%s / R%s' % (picking.name, latest.revision + 1),
+                    'revision': latest.revision + 1, 'picking_id': picking.id, 'original_picking_id': picking.id,
+                    'picking_reference_snapshot': picking.name, 'company_id': picking.company_id.id,
+                    'warehouse_id': warehouse.id, 'warehouse_name_snapshot': warehouse.display_name,
+                    'operation_type_id': operation.id, 'algorithm_version': engine.VERSION,
+                    'fingerprint_schema_version': engine.SCHEMA, 'input_snapshot': source,
+                    'input_fingerprint': engine.digest(source), 'result_snapshot': {'blocked': True},
+                    'result_fingerprint': 'unsealed', 'state': 'blocked', 'calculation_succeeded': False,
+                    'generated_by': self.env.uid, 'generated_user_identity': self.env.uid,
+                    'generated_user_name_snapshot': self.env.user.display_name, 'generated_at': fields.Datetime.now()}
+                plan = self._insert([values], _CAPABILITY)
+                self.env['gt.pick.route.exception']._insert([{'plan_id': plan.id, 'code': cause.code,
+                    'severity': 'blocking', 'description': str(cause),
+                    'correction_guidance': 'Resolve the reported planning condition using warehouse configuration or standard stock operations, then generate a new revision.'}], _CAPABILITY)
+                plan._lifecycle_write({'result_fingerprint': engine.digest(plan._sealed_payload())}, _CAPABILITY)
+                return plan
+
+    @api.model
     def _persist(self, picking, source, result):
         engine.validate(source, result)
         latest = self.search([('original_picking_id', '=', picking.id)], order='revision desc', limit=1)
@@ -264,6 +309,8 @@ class Plan(models.Model):
     def _verify_integrity(self):
         self.ensure_one()
         self.check_access('read')
+        if not self.calculation_succeeded:
+            raise engine.RouteError('BLOCKED_ATTEMPT', 'This recorded attempt did not produce a successful route. Resolve its exception and generate again.')
         def require(condition, message):
             if not condition:
                 raise engine.RouteError('ROUTE_INTEGRITY_FAILURE', message)

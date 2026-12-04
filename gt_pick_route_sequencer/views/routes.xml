@@ -97,7 +97,7 @@
   <record id="view_picking_route_form" model="ir.ui.view">
     <field name="name">stock.picking.route.form</field><field name="model">stock.picking</field><field name="inherit_id" ref="stock.view_picking_form"/>
     <field name="arch" type="xml">
-      <xpath expr="//header" position="inside"><button name="action_generate_pick_route" type="object" string="Generate Picking Route" groups="gt_pick_route_sequencer.group_supervisor" invisible="state in ('draft','done','cancel')"/></xpath>
+      <xpath expr="//header" position="inside"><button name="action_generate_recorded_pick_route" type="object" string="Generate Picking Route" groups="gt_pick_route_sequencer.group_supervisor" invisible="state in ('draft','done','cancel')"/></xpath>
       <xpath expr="//div[@name='button_box']" position="inside"><button name="action_pick_route_history" type="object" class="oe_stat_button" icon="fa-road" groups="gt_pick_route_sequencer.group_user"><field name="gt_route_plan_count" widget="statinfo" string="Route History"/></button></xpath>
       <xpath expr="//sheet" position="inside"><group string="Pick Route Sequencer" groups="gt_pick_route_sequencer.group_user">
         <field name="gt_route_eligibility_status"/><field name="gt_current_route_plan_id"/><field name="gt_route_freshness_status"/>

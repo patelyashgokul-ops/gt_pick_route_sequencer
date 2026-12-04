@@ -64,6 +64,12 @@ class Picking(models.Model):
         self.check_access('read')
         return self.env['gt.pick.route.plan']._generate(self)._review_action()
 
+    def action_generate_recorded_pick_route(self):
+        self.ensure_one()
+        role(self.env, 'supervisor')
+        self.check_access('read')
+        return self.env['gt.pick.route.plan']._generate_recorded(self)._review_action()
+
     def action_current_pick_route(self):
         self.ensure_one()
         role(self.env, 'user')

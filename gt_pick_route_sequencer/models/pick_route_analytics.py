@@ -166,13 +166,13 @@ class Analytics(models.AbstractModel):
             cohort_ids.append(plan.id)
         filtered = base & (Domain('warehouse_id', 'in', scope['warehouse_ids']) if scope['warehouse_ids'] else Domain.TRUE)
         generated = self._bounded('gt.pick.route.plan', filtered & Domain('generated_at', '>=', start) & Domain('generated_at', '<', end),
-                                  ['state', 'warehouse_id', 'reference', 'revision', 'generated_at', 'applied_at',
+                                  ['state', 'calculation_succeeded', 'warehouse_id', 'reference', 'revision', 'generated_at', 'applied_at',
                                    'generated_by', 'applied_by'], 'generated_at desc,id desc')
         events = publications.filtered(lambda p: p.applied_at >= start and
                     (not scope['warehouse_ids'] or p.warehouse_id.id in scope['warehouse_ids']))
         exceptions = self._bounded('gt.pick.route.exception', Domain('plan_id', 'any', filtered) & Domain('detected_at', '>=', start) & Domain('detected_at', '<', end),
                                    ['code', 'severity', 'plan_id', 'warehouse_id'])
-        successful = generated.filtered(lambda p: p.state != 'blocked')
+        successful = generated.filtered('calculation_succeeded')
         blocked = generated - successful
         return scope, rows, excluded, successful, blocked, events, exceptions, generated, cohort_ids
 
@@ -218,7 +218,7 @@ class Analytics(models.AbstractModel):
                            suggested_m=projection['suggested_mm'] / 1000 if projection else None)
                       for p in activity[:20] for projection in [verified_projection(p)]],
             warnings=([f'{excluded} selected publications excluded: missing or invalid verified reporting metrics. Ask an administrator to inspect the upgrade/reporting evidence.'] if excluded else []) +
-                ['Blocked attempts include persisted records only; generation errors are not persisted.',
+                ['Blocked attempts include persisted records only. Legacy generation API errors are not persisted.',
                  'Historical exception occurrences do not indicate current unresolved issues.'])
 
     @api.model

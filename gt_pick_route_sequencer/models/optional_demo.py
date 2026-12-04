@@ -41,3 +41,8 @@ class DemoRoutes(models.Model):
         picking.move_line_ids[0].quantity = 0.5
         second = env['gt.pick.route.plan']._generate(picking)
         second.action_apply_route()
+        operation.gt_route_sequencing_enabled = False
+        try:
+            env['gt.pick.route.plan']._generate_recorded(picking)
+        finally:
+            operation.gt_route_sequencing_enabled = True
