@@ -50,6 +50,8 @@ class TestPickingRoutes(RouteCase):
     def stock_snapshot(self, picking):
         self.env.flush_all()
         return {
+            'valuation_record_counts': {model: self.env[model].search_count([])
+                                        for model in ('stock.valuation.layer', 'account.move') if model in self.env.registry},
             'picking': picking.read(['state', 'write_date']),
             'moves': picking.move_ids.read(['state', 'sequence', 'quantity', 'product_uom_qty', 'picked']),
             'lines': picking.move_line_ids.read(['product_id', 'quantity', 'uom_id', 'location_id', 'location_dest_id',
@@ -268,7 +270,13 @@ class TestPickingRoutes(RouteCase):
                 elif mutation == 'destination':
                     line.location_dest_id = self.warehouse.lot_stock_id
                 elif mutation == 'product':
+                    # Stock correctly forbids editing product on a reserved
+                    # non-draft line. Exercise its supported editable state.
+                    with self.assertRaises(UserError):
+                        line.product_id = picking.move_line_ids[1].product_id
+                    line.move_id.state = 'draft'
                     line.product_id = picking.move_line_ids[1].product_id
+                    line.move_id.state = 'confirmed'
                 elif mutation == 'uom':
                     uom = self.env['uom.uom'].create({'name': 'Route half-unit', 'relative_uom_id': line.uom_id.id, 'relative_factor': 0.5})
                     line.uom_id = uom
@@ -408,6 +416,56 @@ class TestPickingRoutes(RouteCase):
                 new.action_apply_route()
         self.assertEqual(first.state, 'applied')
         self.assertEqual(new.state, 'draft')
+
+    def test_tracking_packages_owner_and_uom_snapshot_preservation(self):
+        picking, _ = self.fixture()
+        line = picking.move_line_ids[0]
+        lot = self.env['stock.lot'].create({'name': 'Historical lot', 'product_id': line.product_id.id, 'company_id': picking.company_id.id})
+        package = self.env['stock.package'].create({'name': 'Historical source package'})
+        destination_package = self.env['stock.package'].create({'name': 'Historical destination package'})
+        owner = self.env['res.partner'].create({'name': 'Historical owner'})
+        line.write({'lot_id': lot.id, 'package_id': package.id, 'result_package_id': destination_package.id, 'owner_id': owner.id})
+        before = self.stock_snapshot(picking)
+        plan = self.generate(picking)
+        plan.action_apply_route()
+        snapshots = plan.line_ids.filtered(lambda l: l.move_line_identity_snapshot == line.id)
+        self.assertEqual(len(snapshots), 2)
+        for snapshot in snapshots:
+            self.assertEqual(snapshot.snapshot['lot_id'], lot.id)
+            self.assertEqual(snapshot.lot_name_snapshot, lot.name)
+            self.assertEqual(snapshot.snapshot['owner_id'], owner.id)
+            self.assertEqual(snapshot.source_package_snapshot, package.display_name)
+            self.assertEqual(snapshot.destination_package_snapshot, destination_package.display_name)
+            self.assertEqual(snapshot.reserved_quantity, line.quantity)
+        self.assertEqual(before, self.stock_snapshot(picking))
+
+    def test_historical_cleanup_and_orphan_visibility(self):
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        identity, label = picking.id, picking.name
+        picking.action_cancel()
+        picking.unlink()
+        self.assertFalse(plan.picking_id)
+        self.assertEqual(plan.original_picking_id, identity)
+        self.assertEqual(plan.picking_reference_snapshot, label)
+        self.assertTrue(plan._historical_snapshot()['historical'])
+        self.assertFalse(plan.line_ids.stock_move_line_id)
+        with self.assertRaises(AccessError):
+            plan.with_user(self.reader).read(['id'])
+        with self.assertRaises(UserError):
+            plan.action_apply_route()
+
+    def test_reservation_change_in_same_generation_transaction(self):
+        picking, _ = self.fixture()
+        original = engine.calculate
+        def calculation(source):
+            result = original(source)
+            picking.move_ids[0].product_uom_qty = 2
+            return result
+        with patch.object(engine, 'calculate', calculation):
+            with self.assertRaisesRegex(UserError, 'STALE_ROUTE'):
+                self.generate(picking)
+        self.assertFalse(picking.gt_route_plan_ids)
 
 
 class TestEngine(RouteCase):
