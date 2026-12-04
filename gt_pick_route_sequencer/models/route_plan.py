@@ -46,7 +46,7 @@ class Plan(models.Model):
     _rec_name = 'reference'
 
     reference = fields.Char(required=True, index=True)
-    name = fields.Char(related='reference')
+    name = fields.Char(related='reference', string='Route Name')
     revision = fields.Integer(required=True)
     picking_id = fields.Many2one('stock.picking', ondelete='set null', index=True)
     original_picking_id = fields.Integer(required=True, index=True)
@@ -66,6 +66,8 @@ class Plan(models.Model):
     state = fields.Selection([('draft', 'Draft'), ('blocked', 'Blocked'), ('applied', 'Applied'),
                               ('superseded', 'Superseded'), ('archived', 'Archived')], required=True, default='draft', index=True)
     generated_by = fields.Many2one('res.users', ondelete='set null')
+    generated_user_identity = fields.Integer(required=True)
+    generated_user_name_snapshot = fields.Char(required=True)
     generated_at = fields.Datetime(required=True, index=True)
     applied_by = fields.Many2one('res.users', ondelete='set null')
     applied_at = fields.Datetime()
@@ -189,7 +191,8 @@ class Plan(models.Model):
                   'algorithm_version': engine.VERSION, 'fingerprint_schema_version': engine.SCHEMA,
                   'input_fingerprint': engine.digest(source), 'result_fingerprint': 'unsealed',
                   'input_snapshot': source, 'result_snapshot': result, 'state': 'draft',
-                  'generated_by': self.env.uid, 'generated_at': fields.Datetime.now()}
+                  'generated_by': self.env.uid, 'generated_user_identity': self.env.uid,
+                  'generated_user_name_snapshot': self.env.user.display_name, 'generated_at': fields.Datetime.now()}
         plan = self._insert([values], _CAPABILITY)
         for route_type in ('original', 'suggested'):
             route = result[route_type]
@@ -230,6 +233,8 @@ class Plan(models.Model):
                 'picking_identity': self.original_picking_id, 'picking_label': self.picking_reference_snapshot,
                 'layout_revision': self.layout_revision, 'algorithm': self.algorithm_version,
                 'schema': self.fingerprint_schema_version,
+                'generated_actor': self.generated_user_identity, 'generated_actor_label': self.generated_user_name_snapshot,
+                'generated_at': str(self.generated_at), 'warehouse_label': self.warehouse_name_snapshot,
                 'exceptions': [{'code': e.code, 'severity': e.severity, 'description': e.description,
                                 'correction_guidance': e.correction_guidance} for e in self.exception_ids.sorted('id')]}
 
@@ -243,6 +248,11 @@ class Plan(models.Model):
         require(engine.digest(self._sealed_payload()) == self.result_fingerprint, 'Result snapshot seal mismatch.')
         engine.validate(self.input_snapshot, self.result_snapshot)
         require(self.original_picking_id == self.input_snapshot['picking']['id'], 'Picking snapshot mismatch.')
+        require(self.company_id.id == self.input_snapshot['picking']['company_id'], 'Company snapshot mismatch.')
+        require(self.layout_revision == self.input_snapshot['layout']['revision'], 'Layout revision mismatch.')
+        require(self.algorithm_version == engine.VERSION and self.fingerprint_schema_version == engine.SCHEMA, 'Version mismatch.')
+        for child in self.stop_ids | self.env['gt.pick.route.stop'].browse():
+            require(child.company_id == self.company_id and child.warehouse_id == self.warehouse_id, 'Stop ownership mismatch.')
         for route_type in ('original', 'suggested'):
             route = self.result_snapshot[route_type]
             stops = self.stop_ids.filtered(lambda s: s.route_type == route_type).sorted('sequence')
@@ -258,6 +268,7 @@ class Plan(models.Model):
                     require(entry.plan_id == self and entry.route_type == route_type and entry._matches(line), 'Individual line snapshot mismatch.')
             for leg, expected in zip(legs, route['legs']):
                 require(leg._matches(expected), 'Walking leg snapshot mismatch.')
+                require(all(s.plan_id == self and s.route_type == route_type for s in leg.from_stop_id | leg.to_stop_id), 'Foreign leg endpoint.')
                 require((leg.from_stop_id.sequence or None) == expected['from_sequence']
                         and (leg.to_stop_id.sequence or None) == expected['to_sequence'], 'Walking leg linkage mismatch.')
         require(len(self.coverage_ids) == len(self.input_snapshot['coverage']), 'Missing coverage rows.')

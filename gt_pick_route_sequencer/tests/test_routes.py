@@ -206,9 +206,10 @@ class TestPickingRoutes(RouteCase):
     def test_stock_access_rules_protect_parent_and_children(self):
         picking, _ = self.fixture()
         plan = self.generate(picking)
+        records_to_check = (plan, plan.stop_ids, plan.line_ids, plan.leg_ids, plan.coverage_ids)
         self.env['ir.access'].create({'name': 'Fixture restrictive stock rule', 'model_id': self.env['ir.model']._get_id('stock.picking'),
                                       'operation': 'crud', 'domain': "[('id','!=',%s)]" % picking.id})
-        for record in (plan, plan.stop_ids, plan.line_ids, plan.leg_ids, plan.coverage_ids):
+        for record in records_to_check:
             with self.assertRaises(AccessError):
                 record.with_user(self.reader).read(['id'])
             self.assertFalse(self.env[record._name].with_user(self.reader).search([('id', 'in', record.ids)]))

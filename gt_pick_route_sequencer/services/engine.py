@@ -60,7 +60,7 @@ def calculate(data):
     endpoints = {layout['start'], layout['finish']} | {bins[l]['node_id'] for l in locations}
     if not endpoints <= nodes.keys():
         _fail('INVALID_LAYOUT', 'An endpoint references an inactive or missing node.')
-    paths = {}
+    paths, predecessors = {}, {}
     for source in sorted(endpoints):
         distance, previous, queue = {source: 0}, {}, [(0, source)]
         while queue:
@@ -72,19 +72,15 @@ def calculate(data):
                 if candidate < distance.get(dest, math.inf):
                     distance[dest], previous[dest] = candidate, (node, edge)
                     heapq.heappush(queue, (candidate, dest))
+        predecessors[source] = previous
         for dest in endpoints:
             if dest not in distance:
                 _fail('UNREACHABLE_STOP', 'A required picking stop or finish is unreachable.')
-            node_path, edge_path, cursor = [dest], [], dest
-            while cursor != source:
-                cursor, edge = previous[cursor]
-                node_path.append(cursor)
-                edge_path.append(edge)
-            paths[source, dest] = distance[dest], node_path[::-1], edge_path[::-1]
+            paths[source, dest] = distance[dest]
 
     def cost(order):
         ns = [layout['start']] + [bins[x]['node_id'] for x in order] + [layout['finish']]
-        return sum(paths[a, b][0] for a, b in zip(ns, ns[1:]))
+        return sum(paths[a, b] for a, b in zip(ns, ns[1:]))
 
     original = []
     for line in lines:
@@ -95,7 +91,7 @@ def calculate(data):
         _fail('CALCULATION_LIMIT_EXCEEDED', 'Too many baseline visits.')
     todo, suggested, node = set(locations), [], layout['start']
     while todo:
-        loc = min(todo, key=lambda x: (paths[node, bins[x]['node_id']][0], bins[x]['priority'], x))
+        loc = min(todo, key=lambda x: (paths[node, bins[x]['node_id']], bins[x]['priority'], x))
         todo.remove(loc)
         suggested.append(loc)
         node = bins[loc]['node_id']
@@ -136,7 +132,17 @@ def calculate(data):
             stops = [{'location_id': loc, 'lines': grouped[loc]} for loc in order]
         for index, stop in enumerate(stops + [None]):
             destination = layout['finish'] if stop is None else bins[stop['location_id']]['node_id']
-            mm, ns, es = paths[cursor, destination]
+            mm = paths[cursor, destination]
+            ns, es, back = [destination], [], destination
+            while back != cursor:
+                back, edge = predecessors[cursor][back]
+                ns.append(back)
+                es.append(edge)
+            ns.reverse()
+            es.reverse()
+            path_entries[0] += len(ns) + len(es)
+            if path_entries[0] > 100000:
+                _fail('CALCULATION_LIMIT_EXCEEDED', 'Walking snapshots exceed the 100000 path-entry limit.')
             cumulative += mm
             legs.append({'sequence': index + 1, 'from_sequence': index or None,
                          'to_sequence': index + 1 if stop else None,
@@ -150,6 +156,7 @@ def calculate(data):
         return {'stops': stops, 'legs': legs, 'mm': cumulative,
                 'seconds': cumulative / 1000 / layout['speed']}
 
+    path_entries = [0]
     result = {'algorithm_version': VERSION, 'original': snapshot(original, True),
               'suggested': snapshot(suggested, fallback),
               'selection_reason': 'baseline_fallback' if fallback else 'nearest_neighbour_2opt',

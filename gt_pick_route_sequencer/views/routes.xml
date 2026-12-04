@@ -33,8 +33,8 @@
         <field name="state" widget="statusbar"/>
       </header>
       <sheet>
-        <div class="alert alert-info">Stored calculation snapshot. Historical distances are estimates. Current picking instructions require an applied revision and a fresh source check.</div>
-        <div class="alert alert-warning" invisible="freshness_status == 'fresh'"><field name="freshness_message" nolabel="1"/></div>
+        <div class="alert alert-info" role="status">Stored calculation snapshot. Historical distances are estimates. Current picking instructions require an applied revision and a fresh source check.</div>
+        <div class="alert alert-warning" role="status" invisible="freshness_status == 'fresh'"><field name="freshness_message" nolabel="1"/></div>
         <group><group><field name="reference"/><field name="picking_id"/><field name="picking_reference_snapshot"/>
           <field name="warehouse_id"/><field name="company_id"/><field name="layout_revision"/>
         </group><group><field name="freshness_status"/><field name="eligible_line_count"/>

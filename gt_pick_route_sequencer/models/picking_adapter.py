@@ -4,7 +4,7 @@ from odoo.exceptions import AccessError
 
 from ..services import engine
 
-ORDERING = 'result_package_id desc, location_id asc, location_dest_id asc, picking_id asc, id'
+ORDERING = 'result_package_id desc, id'  # Verified stock.move.line model order.
 
 
 def role(env, name):
