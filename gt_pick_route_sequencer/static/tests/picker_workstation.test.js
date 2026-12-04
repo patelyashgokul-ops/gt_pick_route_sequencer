@@ -29,4 +29,11 @@ test("a late verification result cannot replace the newest workstation state", a
     pending[0].resolve({ mode: "unavailable", message: "Older verification result", actions: {} });
     await animationFrame();
     expect(component.payload.message).toBe("Newer stale route");
+    const reloads = [];
+    component.load = () => reloads.push("unexpected post-destroy refresh");
+    app.destroy();
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(component.destroyed).toBe(true);
+    expect(reloads).toHaveLength(0);
 });
