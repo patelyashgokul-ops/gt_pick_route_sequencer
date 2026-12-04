@@ -1,7 +1,17 @@
 import { Component, onMounted, onWillDestroy, proxy, t, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { routeError } from "./route_data";
+import { _t } from "@web/core/l10n/translation";
+
+function dashboardError(error) {
+    if (error.data?.name === "odoo.exceptions.AccessError") {
+        return _t("Requested reporting scope is not authorized.");
+    }
+    if (error.data?.name === "odoo.exceptions.ValidationError") {
+        return error.data.message || _t("Review the reporting dates and filters.");
+    }
+    return _t("Refresh or adjust the reporting filters and try again.");
+}
 
 export const KPI_CARDS = [
     ["generated", "Routes Generated", "generated", ""],
@@ -64,7 +74,7 @@ export class RouteDashboard extends Component {
         } catch (error) {
             if (!this.dead && token === this.request) {
                 this.state.payload = null;
-                this.state.error = routeError(error);
+                this.state.error = dashboardError(error);
             }
         } finally {
             if (!this.dead && token === this.request) this.state.loading = false;
@@ -94,7 +104,7 @@ export class RouteDashboard extends Component {
             const result = await this.orm.call("gt.pick.route.analytics", "get_drilldown", [this.loadedFilters, kind, selector]);
             if (!this.dead) await this.action.doAction(result);
         } catch (error) {
-            if (!this.dead) this.state.error = routeError(error);
+            if (!this.dead) this.state.error = dashboardError(error);
         }
     }
 }
