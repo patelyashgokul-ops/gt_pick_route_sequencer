@@ -576,22 +576,18 @@ class TestEngine(RouteCase):
         # This crafted symmetric graph has a poor nearest-neighbour route when
         # improvement budget is zero. The known valid baseline must be retained.
         randomizer = random.Random(55)
-        found = False
-        for _ in range(100):
-            edges = [{'id': a * 8 + b, 'from': a, 'to': b, 'mm': randomizer.randint(1, 100)}
-                     for a in range(8) for b in range(a + 1, 8)]
-            source = {'layout': {'nodes': [{'id': i, 'code': str(i), 'x': i, 'y': 0} for i in range(8)],
-                                 'edges': edges, 'start': 0, 'finish': 0, 'speed': 1,
-                                 'bins': [{'location_id': i, 'location_name': str(i), 'node_id': i, 'priority': 10} for i in range(1, 8)]},
-                      'lines': [{'id': i + 1, 'position': i + 1, 'source_location_id': loc} for i, loc in enumerate([1, 2, 3, 2, 4, 5, 6, 7])]}
-            with patch.object(engine, 'MAX_EVALUATIONS', 0):
-                result = engine.calculate(source)
-            if result['selection_reason'] == 'baseline_fallback':
-                self.assertEqual(result['suggested'], result['original'])
-                self.assertEqual(len(result['suggested']['stops']), 8)
-                found = True
-                break
-        self.assertTrue(found, 'Known seed must exercise fallback including repeated baseline visits')
+        edges = [{'id': a * 8 + b, 'from': a, 'to': b, 'mm': randomizer.randint(1, 100)}
+                 for a in range(7) for b in range(a + 1, 7)]
+        source = {'layout': {'nodes': [{'id': i, 'code': str(i), 'x': i, 'y': 0} for i in range(7)],
+                             'edges': edges, 'start': 0, 'finish': 0, 'speed': 1,
+                             'bins': [{'location_id': i, 'location_name': str(i), 'node_id': i, 'priority': 10} for i in range(1, 7)]
+                                     + [{'location_id': 8, 'location_name': 'Shared access', 'node_id': 2, 'priority': 10}]},
+                  'lines': [{'id': i + 1, 'position': i + 1, 'source_location_id': loc} for i, loc in enumerate([2, 8, 2, 3, 1, 5, 4, 6])]}
+        with patch.object(engine, 'MAX_EVALUATIONS', 0):
+            result = engine.calculate(source)
+        self.assertEqual(result['selection_reason'], 'baseline_fallback')
+        self.assertEqual(result['suggested'], result['original'])
+        self.assertEqual(len(result['suggested']['stops']), 8)
 
     def test_pure_engine_zero_shared_repeated_and_integrity(self):
         source = {'layout': {'nodes': [{'id': 1, 'code': 'S', 'x': 0, 'y': 0}], 'edges': [],
