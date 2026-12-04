@@ -66,7 +66,7 @@ class TestRoutePresentation(RouteCase):
         # C/B/A. Both directions now cost 40 m with three visits, so the original
         # Phase 2 selection policy requires retaining that actual baseline.
         self.assertEqual(locations, ['C', 'B', 'A'])
-        self.assertEqual(current['suggested'], current['original'])
+        self.assertEqual(plan.result_snapshot['suggested'], plan.result_snapshot['original'])
         self.assertEqual((current['metrics']['originalM'], current['metrics']['suggestedM']), (40, 40))
         self.assertEqual(plan.result_snapshot['selection_reason'], 'already_efficient')
         self.assertEqual(current['suggested']['stops'][-1]['lines'][0]['quantity'], 0.5)
