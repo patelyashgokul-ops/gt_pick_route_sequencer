@@ -1,4 +1,4 @@
-﻿import math
+import math
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
@@ -33,9 +33,22 @@ class Guard(models.AbstractModel):
 
     def write(self, vals):
         self._guard()
+        if self._name == 'gt.pick.route.edge' and 'distance_m' in vals:
+            raise ValidationError(_('Distance is derived from endpoint geometry.'))
+        if self._name == 'gt.pick.route.node' and any(k in vals and (vals[k] is None or vals[k] is False) for k in ('x_coordinate','y_coordinate')):
+            raise ValidationError(_('Explicit coordinates are required; use numeric zero.'))
         if vals.get('layout_id'):
             self.env['gt.pick.route.layout'].browse(vals['layout_id'])._guard()
-        return super().write(vals)
+        result = super().write(vals)
+        if self._name == 'gt.pick.route.layout':
+            for layout in self:
+                layout.node_ids._coordinates()
+                layout.edge_ids._geometry()
+                layout.bin_ids._relations()
+        elif self._name == 'gt.pick.route.node':
+            self.env['gt.pick.route.edge'].search(['|', ('from_node_id','in',self.ids), ('to_node_id','in',self.ids)])._geometry()
+            self.env['gt.pick.route.bin'].search([('node_id','in',self.ids)])._relations()
+        return result
 
     def unlink(self):
         self._guard()
@@ -103,6 +116,9 @@ class Layout(models.Model):
 
     def _findings(self):
         self.ensure_one()
+        self._relations()
+        self.node_ids._coordinates()
+        self.edge_ids._geometry()
         errors=[]
         nodes=self.node_ids.filtered('active')
         edges=self.edge_ids.filtered('active')

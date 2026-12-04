@@ -79,3 +79,105 @@ class TestFoundation(RouteCase):
 
     def test_operation_authorization(self):
         with self.assertRaises(AccessError): self.warehouse.out_type_id.with_user(self.reader).write({'gt_route_sequencing_enabled':True})
+
+    def test_foreign_start(self):
+        l=self.layout(); other=self.layout('OTHER'); n=self.node(other)
+        with self.assertRaises(ValidationError), self.cr.savepoint(): l.write({'start_node_id':n.id})
+
+    def test_cross_layout_edge(self):
+        l=self.layout(); a=self.node(l); b=self.node(self.layout('OTHER'))
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            self.env['gt.pick.route.edge'].with_user(self.manager).create({'layout_id':l.id,'from_node_id':a.id,'to_node_id':b.id})
+
+    def test_external_bin(self):
+        l=self.layout(); n=self.node(l)
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            self.env['gt.pick.route.bin'].with_user(self.manager).create({'name':'External','layout_id':l.id,'node_id':n.id,'location_id':self.env.ref('stock.stock_location_customers').id})
+
+    def test_shared_access(self):
+        l=self.connected()
+        loc=self.env['stock.location'].create({'name':'Second bin','usage':'internal','location_id':self.warehouse.lot_stock_id.id,'company_id':self.env.company.id})
+        self.env['gt.pick.route.bin'].with_user(self.manager).create({'name':'Second','layout_id':l.id,'node_id':l.start_node_id.id,'location_id':loc.id})
+        l.action_validate(); self.assertEqual(l.validation_status,'valid')
+
+    def test_reader_create(self):
+        with self.assertRaises(AccessError): self.env['gt.pick.route.layout'].with_user(self.reader).create({'name':'X','code':'X','warehouse_id':self.warehouse.id})
+
+    def test_reader_delete(self):
+        with self.assertRaises(AccessError): self.connected().node_ids.with_user(self.reader).unlink()
+
+    def test_context_bypass(self):
+        with self.assertRaises(AccessError): self.layout().with_user(self.reader).with_context(skip_security=True,route_manager=True).action_archive()
+
+    def test_metadata_create(self):
+        with self.assertRaises(AccessError): self.env['gt.pick.route.layout'].with_user(self.manager).create({'name':'X','code':'X','warehouse_id':self.warehouse.id,'state':'active'})
+
+    def test_active_child_create(self):
+        l=self.connected(); l.action_activate()
+        with self.assertRaises(ValidationError): self.node(l,'NEW')
+
+    def test_archived_immutable(self):
+        l=self.connected(); l.action_archive()
+        with self.assertRaises(ValidationError): l.write({'notes':'Changed'})
+
+    def test_company_isolation(self):
+        company=self.env['res.company'].create({'name':'Route Company B'})
+        wh=self.env['stock.warehouse'].with_company(company).create({'name':'Route B','code':'RTB','company_id':company.id})
+        manager_b=self.manager.with_user(self.env.user)
+        manager_b.write({'company_ids':[(4,company.id)]})
+        layout=self.env['gt.pick.route.layout'].with_user(self.manager).with_company(company).create({'name':'B','code':'B','company_id':company.id,'warehouse_id':wh.id})
+        visible=self.env['gt.pick.route.layout'].with_user(self.reader).search([('id','=',layout.id)])
+        self.assertFalse(visible)
+        with self.assertRaises(AccessError): layout.with_user(self.reader).read(['name'])
+
+    def test_warehouse_company_mismatch(self):
+        company=self.env['res.company'].create({'name':'Route B'})
+        self.manager.write({'company_ids':[(4,company.id)]})
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            self.env['gt.pick.route.layout'].with_user(self.manager).with_context(allowed_company_ids=[self.env.company.id,company.id]).create({'name':'Bad','code':'BAD','warehouse_id':self.warehouse.id,'company_id':company.id})
+
+    def test_independent_warehouse(self):
+        wh=self.env['stock.warehouse'].create({'name':'Route A2','code':'RTA2','company_id':self.env.company.id})
+        l=self.layout()
+        other=self.env['gt.pick.route.layout'].with_user(self.manager).create({'name':'A2','code':'TEST','warehouse_id':wh.id,'company_id':self.env.company.id})
+        self.assertNotEqual(l.warehouse_id,other.warehouse_id)
+        n=self.node(other)
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            self.env['gt.pick.route.bin'].with_user(self.manager).create({'name':'Foreign','layout_id':other.id,'node_id':n.id,'location_id':self.warehouse.lot_stock_id.id})
+
+    def test_duplicate_layout(self):
+        from psycopg2 import IntegrityError
+        self.layout()
+        with self.assertRaises(IntegrityError), self.cr.savepoint(): self.layout()
+
+    def test_duplicate_node(self):
+        from psycopg2 import IntegrityError
+        l=self.layout(); self.node(l)
+        with self.assertRaises(IntegrityError), self.cr.savepoint(): self.node(l)
+
+    def test_duplicate_aisle(self):
+        from psycopg2 import IntegrityError
+        vals={'name':'A','code':'A','layout_id':self.layout().id}
+        model=self.env['gt.pick.route.aisle'].with_user(self.manager)
+        model.create(vals)
+        with self.assertRaises(IntegrityError), self.cr.savepoint(): model.create(vals)
+
+    def test_reversed_duplicate_edge(self):
+        from psycopg2 import IntegrityError
+        l=self.layout(); a=self.node(l); b=self.node(l,'B',x=5)
+        model=self.env['gt.pick.route.edge'].with_user(self.manager)
+        model.create({'layout_id':l.id,'from_node_id':a.id,'to_node_id':b.id})
+        with self.assertRaises(IntegrityError), self.cr.savepoint(): model.create({'layout_id':l.id,'from_node_id':b.id,'to_node_id':a.id})
+
+    def test_zero_length(self):
+        l=self.layout(); a=self.node(l); b=self.node(l,'B')
+        with self.assertRaises(ValidationError), self.cr.savepoint(): self.env['gt.pick.route.edge'].with_user(self.manager).create({'layout_id':l.id,'from_node_id':a.id,'to_node_id':b.id})
+
+    def test_duplicate_bin(self):
+        from psycopg2 import IntegrityError
+        l=self.connected()
+        with self.assertRaises(IntegrityError), self.cr.savepoint(): l.bin_ids.copy()
+
+    def test_inactive_node(self):
+        l=self.connected(); l.start_node_id.active=False; l.action_validate()
+        self.assertEqual(l.validation_status,'invalid')
