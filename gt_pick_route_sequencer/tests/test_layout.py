@@ -181,3 +181,73 @@ class TestFoundation(RouteCase):
     def test_inactive_node(self):
         l=self.connected(); l.start_node_id.active=False; l.action_validate()
         self.assertEqual(l.validation_status,'invalid')
+
+    def test_manifest(self):
+        from odoo.modules.module import get_manifest
+        m=get_manifest('gt_pick_route_sequencer')
+        self.assertEqual(m['price'],149.0)
+        self.assertEqual(m['currency'],'USD')
+        self.assertEqual(m['license'],'OPL-1')
+        self.assertEqual(m['depends'],['stock'])
+
+    def test_self_edge(self):
+        from psycopg2 import IntegrityError
+        l=self.layout(); n=self.node(l)
+        with self.assertRaises((IntegrityError,ValidationError)), self.cr.savepoint():
+            self.env['gt.pick.route.edge'].with_user(self.manager).create({'layout_id':l.id,'from_node_id':n.id,'to_node_id':n.id})
+
+    def test_duplicate_edge(self):
+        from psycopg2 import IntegrityError
+        l=self.layout(); a=self.node(l); b=self.node(l,'B',x=2)
+        vals={'layout_id':l.id,'from_node_id':a.id,'to_node_id':b.id}
+        model=self.env['gt.pick.route.edge'].with_user(self.manager); model.create(vals)
+        with self.assertRaises(IntegrityError), self.cr.savepoint(): model.create(vals)
+
+    def test_child_foreign_company(self):
+        self.manager.write({'company_ids':[(4,self.company_b.id)]})
+        other=self.env['gt.pick.route.layout'].with_user(self.manager).with_company(self.company_b).create({'name':'B','code':'B','company_id':self.company_b.id,'warehouse_id':self.warehouse_b1.id})
+        b=self.node(other.with_company(self.company_b))
+        l=self.layout(); a=self.node(l)
+        with self.assertRaises((AccessError,ValidationError)), self.cr.savepoint():
+            self.env['gt.pick.route.edge'].with_user(self.manager).with_context(allowed_company_ids=[self.company_a.id,self.company_b.id]).create({'layout_id':l.id,'from_node_id':a.id,'to_node_id':b.id})
+
+    def test_company_write(self):
+        l=self.layout()
+        with self.assertRaises((AccessError,ValidationError)), self.cr.savepoint(): l.write({'company_id':self.company_b.id})
+
+    def test_audit_write(self):
+        with self.assertRaises(AccessError): self.layout().write({'validated_by':self.manager.id})
+
+    def test_one2many_user(self):
+        with self.assertRaises(AccessError): self.layout().with_user(self.reader).write({'node_ids':[(0,0,{'name':'X','code':'X','x_coordinate':0,'y_coordinate':0})]})
+
+    def test_active_delete(self):
+        l=self.connected(); l.action_activate()
+        with self.assertRaises(ValidationError): l.bin_ids.unlink()
+
+    def test_missing_bin(self):
+        l=self.layout(); n=self.node(l); l.write({'start_node_id':n.id,'end_node_id':n.id}); l.action_validate()
+        self.assertEqual(l.validation_status,'invalid')
+
+    def test_disconnected_bin(self):
+        l=self.connected(); n=self.node(l,'X',x=10); l.bin_ids.write({'node_id':n.id}); l.action_validate()
+        self.assertIn('disconnected',l.validation_summary)
+
+    def test_no_stock_mutation(self):
+        before=self.warehouse.lot_stock_id.read(['name','location_id','usage','company_id'])
+        l=self.connected(); l.action_activate(); l.action_new_revision()
+        self.assertEqual(before,self.warehouse.lot_stock_id.read(['name','location_id','usage','company_id']))
+
+    def test_incoming_disabled(self):
+        with self.assertRaises(ValidationError), self.cr.savepoint(): self.warehouse.in_type_id.with_user(self.manager).write({'gt_route_sequencing_enabled':True})
+
+    def test_representative_graph(self):
+        import time
+        l=self.connected()
+        nodes=self.env['gt.pick.route.node'].with_user(self.manager).create([{'name':str(i),'code':'P'+str(i),'layout_id':l.id,'x_coordinate':i+1,'y_coordinate':0} for i in range(250)])
+        chain=l.start_node_id+nodes
+        self.env['gt.pick.route.edge'].with_user(self.manager).create([{'layout_id':l.id,'from_node_id':a.id,'to_node_id':b.id} for a,b in zip(chain,chain[1:])])
+        l.write({'end_node_id':nodes[-1].id})
+        start=time.monotonic(); l.action_validate(); elapsed=time.monotonic()-start
+        self.assertEqual(l.validation_status,'valid')
+        self.assertLess(elapsed,10,'251-node connectivity validation exceeded 10 seconds')

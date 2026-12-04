@@ -20,7 +20,7 @@ class RouteCase(TransactionCase):
         return self.env['gt.pick.route.layout'].with_user(self.manager).create({'name':'Test layout','code':code,'company_id':self.env.company.id,'warehouse_id':self.warehouse.id})
 
     def node(self, layout, code='N', x=0, y=0):
-        return self.env['gt.pick.route.node'].with_user(self.manager).create({'name':code,'code':code,'layout_id':layout.id,'x_coordinate':x,'y_coordinate':y})
+        return layout.env['gt.pick.route.node'].with_user(self.manager).create({'name':code,'code':code,'layout_id':layout.id,'x_coordinate':x,'y_coordinate':y})
 
     def connected(self):
         layout=self.layout()

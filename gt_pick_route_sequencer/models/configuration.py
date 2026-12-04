@@ -331,6 +331,10 @@ class Layout(models.Model):
         self.check_access('write')
 
         self.env.cr.execute('SELECT id FROM stock_warehouse WHERE id IN %s ORDER BY id FOR UPDATE',[tuple(self.warehouse_id.ids)])
+        # Version custom layout rows so a concurrent repeatable-read snapshot
+        # retries instead of allocating a revision from an obsolete snapshot.
+        self.flush_model()
+        self.env.cr.execute('UPDATE gt_pick_route_layout SET revision=revision WHERE warehouse_id IN %s', [tuple(self.warehouse_id.ids)])
 
 
 
