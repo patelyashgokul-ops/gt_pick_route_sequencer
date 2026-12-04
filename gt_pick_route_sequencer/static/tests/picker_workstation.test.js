@@ -1,9 +1,13 @@
 import { after, animationFrame, expect, getFixture, test } from "@odoo/hoot";
 import { App } from "@odoo/owl";
+import { translatedTerms, translationLoaded } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { getTemplate } from "@web/core/templates";
 
 test("a late verification result cannot replace the newest workstation state", async () => {
+    const previouslyLoaded = translatedTerms[translationLoaded];
+    translatedTerms[translationLoaded] = true;
+    after(() => { translatedTerms[translationLoaded] = previouslyLoaded; });
     const pending = [];
     const orm = {
         call(model, method) {

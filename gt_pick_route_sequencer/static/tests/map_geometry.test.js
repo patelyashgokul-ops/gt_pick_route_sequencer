@@ -2,6 +2,7 @@ import { after, expect, getFixture, test } from "@odoo/hoot";
 import { App } from "@odoo/owl";
 import { arrowPath, legPath, projectGeometry, setZoom } from "@gt_pick_route_sequencer/map_geometry";
 import { RouteMap } from "@gt_pick_route_sequencer/route_map";
+import { translatedTerms, translationLoaded } from "@web/core/l10n/translation";
 import { getTemplate } from "@web/core/templates";
 
 test("stored paths preserve every junction and return traversal", () => {
@@ -27,6 +28,9 @@ test("map zoom is bounded and retains its anchor", () => {
 });
 
 test("one marker exposes and selects individual visits at a shared access node", async () => {
+    const previouslyLoaded = translatedTerms[translationLoaded];
+    translatedTerms[translationLoaded] = true;
+    after(() => { translatedTerms[translationLoaded] = previouslyLoaded; });
     const node = { id: 1, code: "SHARED", x: 0, y: 0 };
     const bin = { location_name: "Warehouse/Stock/A", node_id: 1 };
     const app = new App({ getTemplate, test: true });
