@@ -12,7 +12,7 @@
                 <t t-set="identity" t-value="route['identity']"/>
                 <t t-set="metrics" t-value="route['metrics']"/>
                 <t t-set="issued" t-value="route['freshness']['checkedAt']"/>
-                <div class="header" style="border-bottom: 1px solid #333; padding-bottom: 5px; font-size: 11px">
+                <div class="header" style="border-bottom: 1px solid #333; padding-bottom: 5px; font-size: 13px">
                     <img t-if="document['logo']" t-att-src="document['logo']" alt="Company logo"
                          style="max-height: 24px; max-width: 115px; float: right"/>
                     <strong t-out="identity['company']"/> · <span t-out="identity['warehouse']"/>
@@ -20,7 +20,7 @@
                     <div t-else="">Optimized Pick List · <span t-out="identity['reference']"/></div>
                 </div>
                 <div class="article" t-att-data-oe-model="'gt.pick.route.plan'" t-att-data-oe-id="identity['id']">
-                    <div class="page" style="font-size: 11px; color: #171717; overflow-wrap: break-word; word-wrap: break-word">
+                    <div class="page" style="font-size: 15px; color: #171717; overflow-wrap: break-word; word-wrap: break-word">
                         <h2 t-if="historical">Historical Picking Route — Reference Only</h2>
                         <h2 t-else="">Optimized Pick List</h2>
                         <p t-if="historical" style="border: 1px solid #333; padding: 8px; font-weight: bold">
@@ -86,7 +86,7 @@
                         <h4 style="margin-top: 12px">Finish · <span t-out="route['stations']['finish']"/></h4>
                     </div>
                 </div>
-                <div class="footer" style="font-size: 9px; border-top: 1px solid #333; padding-top: 4px">
+                <div class="footer" style="font-size: 12px; border-top: 1px solid #333; padding-top: 4px">
                     <div>
                         <span t-out="identity['reference']"/> · Route revision <span t-out="identity['revision']"/> ·
                         Issued <span t-out="issued"/> UTC

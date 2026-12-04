@@ -17,7 +17,7 @@ class PickListReport(models.AbstractModel):
         for plan in self.env['gt.pick.route.plan'].browse(docids):
             payload = plan._pick_list_payload(historical=historical)
             plan.company_id.check_access('read')
-            logo = plan.company_id.logo
+            logo = plan.company_id.logo_web if not plan.company_id.uses_default_logo else False
             documents.append({'route': payload, 'logo': image_data_uri(logo) if logo else False})
         return {'documents': documents, 'historical': historical}
 
