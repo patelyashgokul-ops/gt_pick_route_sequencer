@@ -160,6 +160,8 @@ class TestPickingRoutes(RouteCase):
         picking.button_validate()
         self.assertEqual(picking.state, 'done')
         self.assertEqual(plan.state, 'applied')
+        with self.assertRaisesRegex(UserError, 'INVALID_PICKING_STATE'):
+            self.generate(picking)
         self.assertEqual(plan._check_route_freshness()['status'], 'stale')
         with self.assertRaises(UserError):
             plan.action_current_instructions()
@@ -169,6 +171,8 @@ class TestPickingRoutes(RouteCase):
         picking, _ = self.fixture()
         plan = self.generate(picking)
         picking.action_cancel()
+        with self.assertRaisesRegex(UserError, 'INVALID_PICKING_STATE'):
+            self.generate(picking)
         self.assertEqual(plan._check_route_freshness()['status'], 'stale')
         self.assertTrue(plan._historical_snapshot()['historical'])
         self.assertFalse(plan.line_ids.stock_move_line_id)
@@ -202,6 +206,12 @@ class TestPickingRoutes(RouteCase):
     def test_result_integrity_detects_sql_damage(self):
         picking, _ = self.fixture()
         plan = self.generate(picking)
+        with closing(self.cr.savepoint()):
+            self.cr.execute("UPDATE gt_pick_route_plan SET result_fingerprint='damaged' WHERE id=%s", [plan.id])
+            self.env.invalidate_all()
+            self.assertIn('ROUTE_INTEGRITY_FAILURE', plan._check_route_freshness()['reason_codes'])
+            with self.assertRaises(UserError):
+                plan.action_apply_route()
         line = plan.line_ids[0]
         line.flush_recordset()
         self.cr.execute('UPDATE gt_pick_route_line SET reserved_quantity=99 WHERE id=%s', [line.id])
@@ -212,8 +222,9 @@ class TestPickingRoutes(RouteCase):
 
     def test_stock_access_rules_protect_parent_and_children(self):
         picking, _ = self.fixture()
+        picking.move_ids[0].product_uom_qty = 2
         plan = self.generate(picking)
-        records_to_check = (plan, plan.stop_ids, plan.line_ids, plan.leg_ids, plan.coverage_ids)
+        records_to_check = (plan, plan.stop_ids, plan.line_ids, plan.leg_ids, plan.coverage_ids, plan.exception_ids)
         self.env['ir.access'].create({'name': 'Fixture restrictive stock rule', 'model_id': self.env['ir.model']._get_id('stock.picking'),
                                       'operation': 'crud', 'domain': "[('id','!=',%s)]" % picking.id})
         for record in records_to_check:
@@ -327,9 +338,10 @@ class TestPickingRoutes(RouteCase):
 
     def test_company_isolation_all_snapshot_models(self):
         picking, _ = self.fixture()
+        picking.move_ids[0].product_uom_qty = 2
         plan = self.generate(picking)
         self.reader.write({'company_ids': [(4, self.company_b.id)]})
-        records = (plan, plan.stop_ids, plan.line_ids, plan.leg_ids, plan.coverage_ids)
+        records = (plan, plan.stop_ids, plan.line_ids, plan.leg_ids, plan.coverage_ids, plan.exception_ids)
         for record in records:
             with self.assertRaises(AccessError):
                 record.with_user(self.reader).with_context(allowed_company_ids=[self.company_b.id]).read(['id'])
