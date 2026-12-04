@@ -62,4 +62,5 @@
 <record id="demo_finish" model="gt.pick.route.node"><field name="name">Packing station</field><field name="code">FINISH</field><field name="layout_id" ref="demo_layout"/><field name="node_type">station</field><field name="x_coordinate">20</field><field name="y_coordinate">0</field></record>
 <record id="demo_finish_edge" model="gt.pick.route.edge"><field name="layout_id" ref="demo_layout"/><field name="from_node_id" ref="demo_junction_3"/><field name="to_node_id" ref="demo_finish"/></record>
 <record id="demo_layout" model="gt.pick.route.layout"><field name="start_node_id" ref="demo_start"/><field name="end_node_id" ref="demo_finish"/></record>
+<function model="gt.pick.route.plan" name="_load_optional_demonstration"/>
 </odoo>
