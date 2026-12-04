@@ -94,6 +94,8 @@ class Analytics(models.AbstractModel):
         preset = filters.get('period', 'this_month')
         if preset not in PRESETS:
             raise ValidationError('Unsupported reporting period.')
+        if preset != 'custom' and ({'start', 'end'} & filters.keys()):
+            raise ValidationError('Calendar start and end dates require the custom date range.')
         def identifiers(key, default):
             values = filters.get(key, default)
             if not isinstance(values, list) or any(type(v) is not int or v <= 0 for v in values):
@@ -114,7 +116,7 @@ class Analytics(models.AbstractModel):
         today = fields.Datetime.context_timestamp(self.with_context(tz=timezone_name), fields.Datetime.now()).date()
         first, last = reporting_dates(preset, today, filters.get('start'), filters.get('end'))
         if last.year >= 9999 or (last - first).days > 3660:
-            raise ValidationError('Choose a reporting interval of at most ten years.')
+            raise ValidationError('Choose a reporting interval of at most 3,661 calendar days with an end year below 9999.')
         return dict(company_ids=companies, warehouse_ids=warehouse_ids,
                     start=utc_boundary(first, timezone), end=utc_boundary(last + timedelta(days=1), timezone),
                     first=first, last=last, timezone=timezone_name, warehouses=warehouses)

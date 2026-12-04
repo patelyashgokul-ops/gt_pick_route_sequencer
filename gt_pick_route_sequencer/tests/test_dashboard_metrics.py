@@ -116,6 +116,7 @@ class TestDashboard(RouteCase):
                 self.analytics(user).get_dashboard()
         self.analytics(self.supervisor).get_dashboard()
         for values in ({'domain': []}, {'period': 'forever'}, {'company_ids': '1'}, {'company_ids': [True]},
+                       {'period': 'today', 'start': 'invalid'},
                        {'warehouse_ids': [-1]}, {'period': 'custom', 'start': '2024-03-01', 'end': '2024-02-01'},
                        {'period': 'custom', 'start': 'x', 'end': 'x'}):
             with self.subTest(values=values), self.assertRaises(ValidationError):
@@ -290,6 +291,33 @@ class TestDashboard(RouteCase):
         blocked.action_archive_route()
         self.assertEqual(self.analytics().get_dashboard()['metrics']['blocked'], 1)
         self.assertEqual(before, self.stock_snapshot(picking))
+
+    def test_persisted_zero_routes_and_period_filters(self):
+        picking, layout = self.fixture()
+        revision = layout.browse(layout.action_new_revision()['res_id'])
+        revision.bin_ids.write({'node_id': revision.start_node_id.id})
+        revision.action_activate()
+        zero = self.generate(picking)
+        zero.action_apply_route()
+        data = self.analytics().get_dashboard()
+        self.assertEqual(data['metrics']['original_m'], 0)
+        self.assertEqual(data['metrics']['improvement'], 0)
+        self.assertEqual(data['metrics']['pickings'], 1)
+        for period in ('today', 'this_week', 'this_month'):
+            self.assertEqual(self.analytics().get_dashboard({'period': period})['metrics']['publications'], 1)
+        for period in ('yesterday', 'last_week', 'last_month'):
+            self.assertEqual(self.analytics().get_dashboard({'period': period})['metrics']['publications'], 0)
+        revision = revision.browse(revision.action_new_revision()['res_id'])
+        revision.bin_ids.write({'node_id': revision.node_ids.filtered(lambda n: n.code == 'A').id})
+        revision.action_activate()
+        efficient = self.generate(picking)
+        efficient.action_apply_route()
+        data = self.analytics().get_dashboard()
+        self.assertEqual(data['metrics']['original_m'], 20)
+        self.assertEqual(data['metrics']['suggested_m'], 20)
+        self.assertEqual(data['metrics']['saved_m'], 0)
+        self.assertEqual(data['metrics']['pickings'], 1)
+        self.assertEqual(self.analytics().get_drilldown({}, 'savings')['domain'][0][2], efficient.ids)
 
     def test_query_failure_is_not_zero_and_limit(self):
         with patch.object(type(self.analytics()), '_bounded', side_effect=RuntimeError('query unavailable')):
