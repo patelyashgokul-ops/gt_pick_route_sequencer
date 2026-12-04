@@ -75,6 +75,14 @@ export class RouteDashboard extends Component {
         this.state.warehouse = "";
         this.load();
     }
+    changePeriod(event) {
+        this.state.period = event.target.value;
+        if (this.state.period !== "custom") this.load();
+    }
+    changeWarehouse(event) {
+        this.state.warehouse = event.target.value;
+        this.load();
+    }
     get maximumDistance() {
         return Math.max(1, ...this.state.payload.trend.map((r) => r.original_m));
     }

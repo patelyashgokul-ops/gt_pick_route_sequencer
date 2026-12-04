@@ -1,7 +1,7 @@
 """Authorized, bounded reporting over immutable publication projections."""
 from collections import defaultdict
 from datetime import datetime, time, timedelta
-from math import isfinite
+from math import fsum, isfinite
 
 import pytz
 
@@ -54,12 +54,13 @@ def utc_boundary(day, timezone):
 
 
 def totals(rows):
-    original = sum(r['original_mm'] for r in rows) / 1000
-    suggested = sum(r['suggested_mm'] for r in rows) / 1000
-    saved = original - suggested
+    original_mm = sum(r['original_mm'] for r in rows)
+    suggested_mm = sum(r['suggested_mm'] for r in rows)
+    original, suggested = original_mm / 1000, suggested_mm / 1000
+    saved = (original_mm - suggested_mm) / 1000
     return dict(pickings=len(rows), original_m=original, suggested_m=suggested,
-                saved_m=saved, saved_seconds=sum(r['saved_seconds'] for r in rows),
-                improvement=100 * saved / original if original else 0)
+                saved_m=saved, saved_seconds=fsum(r['saved_seconds'] for r in rows),
+                improvement=100 * (original_mm - suggested_mm) / original_mm if original_mm else 0)
 
 
 def verified_projection(plan):

@@ -3,13 +3,13 @@
     <main class="gt_route_dashboard">
       <header><span class="gt_brand">GOLOK TECHNOLOGY · PICK ROUTE SEQUENCER</span><h1>Warehouse Route Analytics</h1><p>Clearer routes. Informed warehouse planning.</p></header>
       <section class="gt_filters" aria-label="Reporting filters">
-        <label>Date range<select t-model="this.state.period" t-on-change="() => this.state.period !== 'custom' &amp;&amp; this.load()">
+        <label>Date range<select t-att-value="this.state.period" t-on-change="this.changePeriod">
           <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="this_week">This Week</option><option value="last_week">Last Week</option><option value="this_month">This Month</option><option value="last_month">Last Month</option><option value="custom">Custom Date Range</option>
         </select></label>
-        <t t-if="this.state.period === 'custom'"><label>Start date<input type="date" t-model="this.state.start"/></label><label>End date (inclusive)<input type="date" t-model="this.state.end"/></label></t>
+        <t t-if="this.state.period === 'custom'"><label>Start date<input type="date" t-att-value="this.state.start" t-on-input="(event) => this.state.start = event.target.value"/></label><label>End date (inclusive)<input type="date" t-att-value="this.state.end" t-on-input="(event) => this.state.end = event.target.value"/></label></t>
         <t t-if="this.state.companies.length">
           <label>Company<select t-att-value="this.state.company" t-on-change="this.changeCompany"><option value="all">All allowed companies</option><option t-foreach="this.state.companies" t-as="company" t-key="company.id" t-att-value="company.id"><t t-esc="company.name"/></option></select></label>
-          <label>Warehouse<select t-model="this.state.warehouse" t-on-change="() => this.load()"><option value="">All authorized warehouses</option><option t-foreach="this.state.warehouses" t-as="warehouse" t-key="warehouse.id" t-att-value="warehouse.id"><t t-esc="warehouse.name"/></option></select></label>
+          <label>Warehouse<select t-att-value="this.state.warehouse" t-on-change="this.changeWarehouse"><option value="">All authorized warehouses</option><option t-foreach="this.state.warehouses" t-as="warehouse" t-key="warehouse.id" t-att-value="warehouse.id"><t t-esc="warehouse.name"/></option></select></label>
         </t>
         <button class="btn btn-primary" t-on-click="this.load">Refresh</button>
       </section>
