@@ -618,6 +618,7 @@ class Bin(models.Model):
 
     y_coordinate=fields.Float(related='node_id.y_coordinate')
 
+    _bin_code=models.Constraint('unique(layout_id,bin_code)','Bin code must be unique within a layout when supplied.')
     _location=models.Constraint('unique(layout_id,location_id)','Location must be unique per layout.')
 
     _seq=models.Constraint('CHECK(manual_sequence>=0)','Priority must be nonnegative.')

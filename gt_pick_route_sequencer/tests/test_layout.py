@@ -276,3 +276,11 @@ class TestFoundation(RouteCase):
         self.manager.write({'company_ids':[(4,self.company_b.id)]})
         with self.assertRaises((AccessError,ValidationError)), self.cr.savepoint():
             self.env['gt.pick.route.bin'].with_user(self.manager).with_context(allowed_company_ids=[self.company_a.id,self.company_b.id]).create({'name':'Foreign','layout_id':l.id,'node_id':n.id,'location_id':self.warehouse_b1.lot_stock_id.id})
+
+
+    def test_duplicate_bin_code(self):
+        from psycopg2 import IntegrityError
+        l=self.connected(); l.bin_ids.write({'bin_code':'UNIQUE'})
+        loc=self.env['stock.location'].create({'name':'Second','usage':'internal','location_id':self.warehouse.lot_stock_id.id,'company_id':self.env.company.id})
+        with self.assertRaises(IntegrityError), self.cr.savepoint():
+            self.env['gt.pick.route.bin'].with_user(self.manager).create({'name':'Second','layout_id':l.id,'node_id':l.start_node_id.id,'location_id':loc.id,'bin_code':'UNIQUE'})
