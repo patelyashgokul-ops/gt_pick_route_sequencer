@@ -523,6 +523,20 @@ class TestPickingRoutes(RouteCase):
         self.assertEqual(replacement.revision, 2)
         self.assertTrue(replacement._check_route_freshness()['applicable'])
 
+    def test_blocking_exception_and_blocked_state_prevent_application(self):
+        from ..models.route_plan import _CAPABILITY
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        self.env['gt.pick.route.exception'].with_user(self.manager)._insert([
+            {'plan_id': plan.id, 'code': 'ROUTE_INTEGRITY_FAILURE', 'severity': 'blocking',
+             'description': 'Injected signed business blocker', 'correction_guidance': 'Generate a corrected revision.'}], _CAPABILITY)
+        plan._lifecycle_write({'result_fingerprint': engine.digest(plan._sealed_payload())}, _CAPABILITY)
+        with self.assertRaisesRegex(UserError, 'blocking exceptions'):
+            plan.action_apply_route()
+        plan._lifecycle_write({'state': 'blocked'}, _CAPABILITY)
+        with self.assertRaisesRegex(UserError, 'Only fresh drafts'):
+            plan.action_apply_route()
+
 
 class TestEngine(RouteCase):
     def test_randomized_paths_against_independent_floyd_warshall(self):
