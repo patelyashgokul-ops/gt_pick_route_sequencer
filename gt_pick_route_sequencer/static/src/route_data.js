@@ -14,7 +14,7 @@ export function useRouteData(recordId) {
         comparison: () => call("get_route_comparison"),
         reference: () => call("get_historical_route_reference"),
         instructions: () => call("get_picker_instructions"),
-        workstation: () => open("action_current_instructions"),
+        workstation: () => open("action_open_picker_workstation"),
         historical: () => open("action_historical_route_reference"),
         apply: () => open("action_apply_route"),
         printCurrent: () => open("action_print_optimized_pick_list"),

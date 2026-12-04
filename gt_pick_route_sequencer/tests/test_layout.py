@@ -188,7 +188,7 @@ class TestFoundation(RouteCase):
         self.assertEqual(m['price'],149.0)
         self.assertEqual(m['currency'],'USD')
         self.assertEqual(m['license'],'OPL-1')
-        self.assertEqual(m['depends'],['stock'])
+        self.assertEqual(m['depends'],['stock', 'web'])
 
     def test_self_edge(self):
         from psycopg2 import IntegrityError

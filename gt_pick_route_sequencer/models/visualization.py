@@ -241,7 +241,7 @@ class RouteVisualization(models.Model):
         self._reference_snapshot()
         return action('route_reference', self, _('Historical Route Reference'))
 
-    def action_current_instructions(self):
+    def action_open_picker_workstation(self):
         self._visual_access()
         self._current_instructions()
         return action('picker_workstation', self, _('Picker Workstation'))
@@ -276,6 +276,9 @@ class PickingVisualization(models.Model):
 
     def action_compare_published_route(self):
         return self._visual_publication().action_compare_routes()
+
+    def action_open_current_workstation(self):
+        return self._visual_publication().action_open_picker_workstation()
 
     def action_print_current_pick_route(self):
         return self._visual_publication().action_print_optimized_pick_list()

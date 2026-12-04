@@ -60,7 +60,7 @@
     .gt-tools [aria-pressed="true"] { background: var(--gt-blue); border-color: var(--gt-blue); color: #fff; }
     .gt-checkbox { display: inline-flex; align-items: center; gap: 6px; min-height: 39px; }
     .gt-metric-grid, .gt-map-grid { display: grid; gap: 12px; }
-    .gt-metric-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); }
+    .gt-metric-grid { grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); }
     .gt-map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .gt-metric { display: flex; flex-direction: column; justify-content: space-between; }
     .gt-metric strong { font-size: 25px; font-variant-numeric: tabular-nums; }

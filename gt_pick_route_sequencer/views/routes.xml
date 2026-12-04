@@ -30,7 +30,7 @@
         <button name="action_apply_route" type="object" string="Apply Picking Route" class="oe_highlight" groups="gt_pick_route_sequencer.group_manager" invisible="state not in ('draft','applied')"/>
         <button name="action_compare_routes" type="object" string="Compare Routes" groups="gt_pick_route_sequencer.group_supervisor"/>
         <button name="action_compare_routes" type="object" string="Compare Routes" groups="gt_pick_route_sequencer.group_user,!gt_pick_route_sequencer.group_supervisor" invisible="state in ('draft','blocked')"/>
-        <button name="action_current_instructions" type="object" string="Open Picker Workstation" invisible="state != 'applied'"/>
+        <button name="action_open_picker_workstation" type="object" string="Open Picker Workstation" invisible="state != 'applied'"/>
         <button name="action_print_optimized_pick_list" type="object" string="Print Optimized Pick List" invisible="state != 'applied'"/>
         <button name="action_print_historical_pick_list" type="object" string="Print Historical Reference" invisible="state not in ('applied','superseded','archived')"/>
         <button name="action_archive_route" type="object" string="Archive Revision" groups="gt_pick_route_sequencer.group_manager" invisible="state == 'archived'"/>
@@ -105,7 +105,7 @@
         <field name="gt_route_suggested_distance_m" string="Suggested estimated walking distance (m)"/>
         <field name="gt_route_distance_saved_m" string="Estimated walking distance saved (m)"/>
         <field name="gt_route_estimated_time_saved" string="Estimated walking time saved (seconds)"/>
-        <button name="action_current_pick_route" type="object" string="Open Picker Workstation" invisible="not gt_current_route_plan_id"/>
+        <button name="action_open_current_workstation" type="object" string="Open Picker Workstation" invisible="not gt_current_route_plan_id"/>
         <button name="action_compare_published_route" type="object" string="Compare Routes" invisible="not gt_current_route_plan_id"/>
         <button name="action_print_current_pick_route" type="object" string="Print Optimized Pick List" invisible="not gt_current_route_plan_id"/>
         <button name="action_pick_route_exceptions" type="object" string="Route Exceptions"/>
