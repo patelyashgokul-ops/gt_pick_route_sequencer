@@ -3,7 +3,7 @@
         <section t-attf-class="gt-route-map gt-map-{{this.props.kind}}">
             <h3 t-esc="this.props.title"/>
             <p t-if="!this.nodes.size" class="gt-empty">No configured walking nodes to display.</p>
-            <svg t-else="" xmlns="http://www.w3.org/2000/svg" t-ref="svg" t-att-viewBox="this.viewBox"
+            <svg t-else="" xmlns="http://www.w3.org/2000/svg" t-ref="this.svg" t-att-viewBox="this.viewBox"
                  role="group" t-att-aria-label="this.props.title"
                  t-on-wheel.prevent="this.wheel" t-on-pointerdown="this.pointerDown" t-on-pointermove="this.pointerMove"
                  t-on-pointerup="this.pointerEnd" t-on-pointercancel="this.pointerEnd" t-on-lostpointercapture="this.pointerEnd">

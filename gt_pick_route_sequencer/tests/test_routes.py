@@ -282,6 +282,8 @@ class TestPickingRoutes(RouteCase):
                                               'model_id': self.env['ir.model']._get_id(model),
                                               'operation': 'crud', 'domain': "[('id','!=',%s)]" % identity})
                 picking.with_user(self.reader).check_access('read')
+                with self.assertRaises(AccessError):
+                    plan.with_user(self.reader).get_route_comparison()
                 for record in records_to_check:
                     with self.assertRaises(AccessError):
                         record.with_user(self.reader).read(['id'])
@@ -609,6 +611,8 @@ class TestPickingRoutes(RouteCase):
         with self.assertRaisesRegex(UserError, 'blocking exceptions'):
             plan.action_apply_route()
         plan._lifecycle_write({'state': 'blocked'}, _CAPABILITY)
+        self.assertEqual(plan.get_picker_instructions()['mode'], 'unavailable')
+        self.assertEqual(plan.get_route_comparison()['exceptions'][0]['guidance'], 'Generate a corrected revision.')
         with self.assertRaisesRegex(UserError, 'Only fresh drafts'):
             plan.action_apply_route()
 
