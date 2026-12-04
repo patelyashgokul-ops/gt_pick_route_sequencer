@@ -205,8 +205,8 @@ class TestDashboard(RouteCase):
             company_ids=[(6, 0, [self.company_b.id])])
         original = self.env, self.manager, self.warehouse, self.company_a
         try:
-            self.env = self.env['stock.picking'].with_company(self.company_b).env
-            self.manager = b_manager.with_company(self.company_b)
+            self.env = self.env['stock.picking'].with_context(allowed_company_ids=[self.company_b.id]).with_company(self.company_b).env
+            self.manager = b_manager.with_context(allowed_company_ids=[self.company_b.id]).with_company(self.company_b)
             self.warehouse = self.warehouse_b1
             self.company_a = self.company_b
             picking, _ = self.fixture()
