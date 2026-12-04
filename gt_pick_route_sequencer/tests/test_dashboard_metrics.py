@@ -2,6 +2,8 @@ from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 import pytz
+import importlib.util
+from pathlib import Path
 
 from odoo import fields
 from odoo.exceptions import AccessError, ValidationError
@@ -231,6 +233,39 @@ class TestDashboard(RouteCase):
         self.assertEqual(totals([dict(original_mm=100000, suggested_mm=50000, saved_seconds=50),
                                  dict(original_mm=900000, suggested_mm=810000, saved_seconds=90)])['improvement'], 14)
         self.assertEqual(totals([dict(original_mm=100000, suggested_mm=100000, saved_seconds=0)])['saved_m'], 0)
+        self.assertEqual(totals([dict(original_mm=1000000001, suggested_mm=1000000000, saved_seconds=0.001)])['saved_m'], 0.001)
+
+    def test_upgrade_projection_and_optional_demo(self):
+        from odoo.tools.convert import convert_file
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        plan.action_apply_route()
+        before, timestamp = self.stock_snapshot(picking), plan.applied_at
+        self.cr.execute('UPDATE gt_pick_route_plan SET reporting_projection=NULL, reporting_digest=NULL WHERE id=%s', [plan.id])
+        plan.invalidate_recordset()
+        self.assertEqual(self.analytics().get_dashboard()['metrics']['excluded'], 1)
+        path = Path(__file__).resolve().parents[1] / 'migrations/20.0.5.0.0/post-reporting.py'
+        spec = importlib.util.spec_from_file_location('route_reporting_upgrade_test', path)
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        migration.migrate(self.cr, '20.0.4.0.0')
+        plan.invalidate_recordset()
+        self.assertEqual(plan.applied_at, timestamp)
+        self.assertEqual(self.analytics().get_dashboard()['metrics']['excluded'], 0)
+        self.assertEqual(before, self.stock_snapshot(picking))
+        with self.assertRaises(AccessError):
+            plan.with_user(self.manager)._load_optional_demonstration()
+        convert_file(self.env, 'gt_pick_route_sequencer', 'demo/pick_route_demo.xml', {}, mode='init', noupdate=True)
+        demo = self.env.ref('gt_pick_route_sequencer.demo_reserved_picking')
+        warehouse = demo.picking_type_id.warehouse_id
+        data = self.analytics().get_dashboard({'warehouse_ids': [warehouse.id]})
+        self.assertEqual(data['metrics']['generated'], 2)
+        self.assertEqual(data['metrics']['publications'], 2)
+        self.assertEqual(data['metrics']['pickings'], 1)
+        self.assertEqual(data['metrics']['exceptions'], 2)
+        self.assertGreater(data['metrics']['saved_m'], 0)
+        plan._load_optional_demonstration()
+        self.assertEqual(self.analytics().get_dashboard({'warehouse_ids': [warehouse.id]})['metrics']['publications'], 2)
 
     def test_query_failure_is_not_zero_and_limit(self):
         with patch.object(type(self.analytics()), '_bounded', side_effect=RuntimeError('query unavailable')):
