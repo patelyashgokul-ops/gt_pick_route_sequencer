@@ -6,6 +6,7 @@ from math import isfinite
 import pytz
 
 from odoo import api, fields, models
+from odoo.fields import Domain
 from odoo.exceptions import AccessError, ValidationError
 
 from .picking_adapter import role
@@ -108,11 +109,16 @@ class Analytics(models.AbstractModel):
     @api.model
     def _collect(self, filters):
         scope = self._get_reporting_scope(filters)
-        base = [('company_id', 'in', scope['company_ids'])]
+        base = Domain('company_id', 'in', scope['company_ids']) & Domain('warehouse_id', 'in', scope['warehouses'].ids)
+        base &= ~Domain('operation_type_id', 'any!', ~self.env['stock.picking.type']._access_domain('read'))
+        # Honor independently tightened child rules before computing any count.
+        for relation, model in (('stop_ids', 'stop'), ('line_ids', 'line'), ('leg_ids', 'leg'),
+                                ('coverage_ids', 'coverage'), ('exception_ids', 'exception')):
+            base &= ~Domain(relation, 'any!', ~self.env['gt.pick.route.' + model]._access_domain('read'))
         start, end = scope['start'], scope['end']
         # Select latest BEFORE warehouse filtering. Live state is deliberately
         # absent: archived/superseded publications retain genuine timestamps.
-        publications = self._bounded('gt.pick.route.plan', base + [('applied_at', '<', end)],
+        publications = self._bounded('gt.pick.route.plan', base & Domain('applied_at', '<', end),
             ['company_id', 'original_picking_id', 'applied_at', 'warehouse_id', 'warehouse_name_snapshot',
              'reporting_projection', 'reporting_digest', 'result_fingerprint'], 'applied_at desc,id desc')
         latest = {}
@@ -149,13 +155,13 @@ class Analytics(models.AbstractModel):
             rows.append(dict(row, id=plan.id, label=plan.warehouse_name_snapshot,
                              date=fields.Datetime.context_timestamp(self.with_context(tz=scope['timezone']), plan.applied_at).date()))
             cohort_ids.append(plan.id)
-        filtered = base + ([('warehouse_id', 'in', scope['warehouse_ids'])] if scope['warehouse_ids'] else [])
-        generated = self._bounded('gt.pick.route.plan', filtered + [('generated_at', '>=', start), ('generated_at', '<', end)],
+        filtered = base & (Domain('warehouse_id', 'in', scope['warehouse_ids']) if scope['warehouse_ids'] else Domain.TRUE)
+        generated = self._bounded('gt.pick.route.plan', filtered & Domain('generated_at', '>=', start) & Domain('generated_at', '<', end),
                                   ['state', 'warehouse_id', 'reference', 'revision', 'generated_at', 'applied_at',
                                    'generated_by', 'applied_by'], 'generated_at desc,id desc')
         events = publications.filtered(lambda p: p.applied_at >= start and
                     (not scope['warehouse_ids'] or p.warehouse_id.id in scope['warehouse_ids']))
-        exceptions = self._bounded('gt.pick.route.exception', filtered + [('detected_at', '>=', start), ('detected_at', '<', end)],
+        exceptions = self._bounded('gt.pick.route.exception', Domain('plan_id', 'any', filtered) & Domain('detected_at', '>=', start) & Domain('detected_at', '<', end),
                                    ['code', 'severity', 'plan_id', 'warehouse_id'])
         successful = generated.filtered(lambda p: p.state != 'blocked')
         blocked = generated - successful

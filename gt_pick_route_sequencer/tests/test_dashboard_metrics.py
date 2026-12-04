@@ -9,12 +9,18 @@ from odoo.exceptions import AccessError, ValidationError
 from .common import RouteCase
 from . import test_routes
 from ..models.pick_route_analytics import reporting_dates, totals, utc_boundary
+from ..models import pick_route_analytics
 
 
 class TestDashboard(RouteCase):
     fixture = test_routes.TestPickingRoutes.fixture
     generate = test_routes.TestPickingRoutes.generate
     stock_snapshot = test_routes.TestPickingRoutes.stock_snapshot
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.warehouse = cls.env['stock.warehouse'].create({'name': 'Dashboard isolated A', 'code': 'DSTA'})
 
     def analytics(self, user=None):
         return self.env['gt.pick.route.analytics'].with_user(user or self.manager)
@@ -23,9 +29,12 @@ class TestDashboard(RouteCase):
         revision = layout.browse(layout.action_new_revision()['res_id'])
         height = (original - suggested) / 2
         width = suggested / 2 - height
+        pairs = [(e.from_node_id.id, e.to_node_id.id) for e in revision.edge_ids]
+        revision.edge_ids.unlink()
         for node in revision.node_ids:
             node.write({'x_coordinate': width if node.code in ('B', 'C') else 0,
                         'y_coordinate': height if node.code in ('A', 'B') else 0})
+        revision.env['gt.pick.route.edge'].create([{'layout_id': revision.id, 'from_node_id': a, 'to_node_id': b} for a, b in pairs])
         revision.walking_speed_mps = speed
         revision.action_activate()
         plan = self.generate(picking)
@@ -178,12 +187,12 @@ class TestDashboard(RouteCase):
         self.assertEqual(totals([dict(original_mm=100000, suggested_mm=100000, saved_seconds=0)])['saved_m'], 0)
 
     def test_query_failure_is_not_zero_and_limit(self):
-        with patch(type(self.analytics()), '_bounded', side_effect=RuntimeError('query unavailable')):
+        with patch.object(type(self.analytics()), '_bounded', side_effect=RuntimeError('query unavailable')):
             with self.assertRaises(RuntimeError):
                 self.analytics().get_dashboard()
         picking, _ = self.fixture()
         plan = self.generate(picking)
         plan.action_apply_route()
-        with patch('odoo.addons.gt_pick_route_sequencer.models.pick_route_analytics.LIMIT', 0):
+        with patch.object(pick_route_analytics, 'LIMIT', 0):
             with self.assertRaises(ValidationError):
                 self.analytics().get_dashboard()
