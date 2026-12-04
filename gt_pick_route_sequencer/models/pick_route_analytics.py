@@ -80,7 +80,7 @@ class Analytics(models.AbstractModel):
                 raise ValidationError('Reporting identifiers must be positive integer lists.')
             return sorted(set(values))
         companies = identifiers('company_ids', [self.env.company.id])
-        if not companies or not set(companies) <= set(self.env.companies.ids):
+        if not companies or not set(companies) <= set(self.env.companies.filtered('active').ids):
             raise AccessError('Requested reporting scope is not authorized.')
         warehouse_ids = identifiers('warehouse_ids', [])
         warehouses = self.env['stock.warehouse'].search([('company_id', 'in', companies)])
@@ -169,7 +169,7 @@ class Analytics(models.AbstractModel):
 
     @api.model
     def get_dashboard(self, filters=None):
-        scope, rows, excluded, generated, blocked, events, exceptions, activity, cohort = self._collect(filters or {})
+        scope, rows, excluded, generated, blocked, events, exceptions, activity, cohort = self._collect({} if filters is None else filters)
         metrics = totals(rows)
         metrics.update(generated=len(generated), publications=len(events),
                        applied_pickings=len({(p.company_id.id, p.original_picking_id) for p in events}),
@@ -196,7 +196,7 @@ class Analytics(models.AbstractModel):
             scope={k: v for k, v in scope.items() if k not in ('warehouses', 'first', 'last', 'start', 'end')},
             interval=dict(start=str(scope['start']), end=str(scope['end']), first=str(scope['first']), last=str(scope['last']),
                           week_start='Monday', grouping='week' if weekly else 'day'),
-            companies=[dict(id=c.id, name=c.name) for c in self.env.companies],
+            companies=[dict(id=c.id, name=c.name) for c in self.env.companies.filtered('active')],
             warehouses=[dict(id=w.id, name=w.display_name, company_id=w.company_id.id) for w in scope['warehouses']],
             metrics=metrics, trend=trend, comparison=warehouses,
             exceptions=[dict(code=k[0], severity=k[1], count=len(v), attempts=len({e.plan_id.id for e in v}))
