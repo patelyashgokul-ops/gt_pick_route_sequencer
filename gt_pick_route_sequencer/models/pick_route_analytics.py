@@ -62,6 +62,25 @@ def totals(rows):
                 improvement=100 * saved / original if original else 0)
 
 
+def verified_projection(plan):
+    row = plan.reporting_projection
+    if not isinstance(row, dict) or row.get('version') != 1:
+        return None
+    if not all(type(row.get(k)) in (int, float) and isfinite(row[k]) and row[k] >= 0
+               for k in ('original_mm', 'suggested_mm', 'saved_seconds')):
+        return None
+    if (row['suggested_mm'] > row['original_mm'] or type(row.get('warehouse')) is not int
+            or row.get('snapshot_seal') != plan.result_fingerprint
+            or row.get('company') != plan.company_id.id
+            or row.get('picking') != plan.original_picking_id
+            or row.get('published') != (str(plan.applied_at) if plan.applied_at else None)):
+        return None
+    try:
+        return row if engine.digest(row) == plan.reporting_digest else None
+    except (TypeError, ValueError):
+        return None
+
+
 class Analytics(models.AbstractModel):
     _name = 'gt.pick.route.analytics'
     _description = 'Authorized warehouse route analytics'
@@ -128,21 +147,10 @@ class Analytics(models.AbstractModel):
         for plan in latest.values():
             if plan.applied_at < start:
                 continue
-            row = plan.reporting_projection
+            row = verified_projection(plan)
             # A missing projection cannot safely establish historical warehouse
             # dimensions: disclose rather than silently report valid zero.
-            valid = isinstance(row, dict) and row.get('version') == 1
-            if valid:
-                valid = (engine.digest(row) == plan.reporting_digest
-                         and row.get('snapshot_seal') == plan.result_fingerprint
-                         and row.get('company') == plan.company_id.id
-                         and row.get('picking') == plan.original_picking_id
-                         and row.get('published') == str(plan.applied_at))
-            if valid:
-                valid = all(type(row.get(k)) in (int, float) and isfinite(row[k]) and row[k] >= 0
-                            for k in ('original_mm', 'suggested_mm', 'saved_seconds'))
-                valid = valid and row['suggested_mm'] <= row['original_mm']
-            if not valid:
+            if row is None:
                 excluded += 1
                 continue
             if scope['warehouse_ids'] and row['warehouse'] not in scope['warehouse_ids']:
@@ -205,9 +213,9 @@ class Analytics(models.AbstractModel):
                            generated=str(p.generated_at), applied=str(p.applied_at) if p.applied_at else '',
                            warehouse=p.warehouse_id.display_name, generated_by=p.generated_by.display_name,
                            applied_by=p.applied_by.display_name or '',
-                           original_m=(p.reporting_projection or {}).get('original_mm', 0) / 1000 if p.reporting_projection else None,
-                           suggested_m=(p.reporting_projection or {}).get('suggested_mm', 0) / 1000 if p.reporting_projection else None)
-                      for p in activity[:20]],
+                           original_m=projection['original_mm'] / 1000 if projection else None,
+                           suggested_m=projection['suggested_mm'] / 1000 if projection else None)
+                      for p in activity[:20] for projection in [verified_projection(p)]],
             warnings=([f'{excluded} selected publications excluded: missing or invalid verified reporting metrics. Ask an administrator to inspect the upgrade/reporting evidence.'] if excluded else []) +
                 ['Blocked attempts include persisted records only; generation errors are not persisted.',
                  'Historical exception occurrences do not indicate current unresolved issues.'])
