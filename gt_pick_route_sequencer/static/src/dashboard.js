@@ -23,7 +23,7 @@ export class RouteDashboard extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.state = proxy({ payload: null, loading: true, error: "", period: "this_month",
-            company: "", warehouse: "", start: "", end: "" });
+            company: "", warehouse: "", start: "", end: "", companies: [], warehouses: [] });
         this.request = 0;
         this.dead = false;
         onMounted(() => this.load());
@@ -36,7 +36,7 @@ export class RouteDashboard extends Component {
     filters() {
         const filters = { period: this.state.period };
         if (this.state.company === "all") {
-            filters.company_ids = this.state.payload.companies.map((c) => c.id);
+            filters.company_ids = this.state.companies.map((c) => c.id);
         } else if (this.state.company) {
             filters.company_ids = [Number(this.state.company)];
         }
@@ -57,6 +57,8 @@ export class RouteDashboard extends Component {
             if (!this.dead && token === this.request) {
                 this.loadedFilters = filters;
                 this.state.payload = payload;
+                this.state.companies = payload.companies;
+                this.state.warehouses = payload.warehouses;
                 if (!this.state.company) this.state.company = String(payload.scope.company_ids[0]);
             }
         } catch (error) {

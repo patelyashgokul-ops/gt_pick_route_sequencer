@@ -7,9 +7,9 @@
           <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="this_week">This Week</option><option value="last_week">Last Week</option><option value="this_month">This Month</option><option value="last_month">Last Month</option><option value="custom">Custom Date Range</option>
         </select></label>
         <t t-if="state.period === 'custom'"><label>Start date<input type="date" t-model="state.start"/></label><label>End date (inclusive)<input type="date" t-model="state.end"/></label></t>
-        <t t-if="state.payload">
-          <label>Company<select t-att-value="state.company" t-on-change="changeCompany"><option value="all">All allowed companies</option><option t-foreach="state.payload.companies" t-as="company" t-key="company.id" t-att-value="company.id"><t t-esc="company.name"/></option></select></label>
-          <label>Warehouse<select t-model="state.warehouse" t-on-change="() => this.load()"><option value="">All authorized warehouses</option><option t-foreach="state.payload.warehouses" t-as="warehouse" t-key="warehouse.id" t-att-value="warehouse.id"><t t-esc="warehouse.name"/></option></select></label>
+        <t t-if="state.companies.length">
+          <label>Company<select t-att-value="state.company" t-on-change="changeCompany"><option value="all">All allowed companies</option><option t-foreach="state.companies" t-as="company" t-key="company.id" t-att-value="company.id"><t t-esc="company.name"/></option></select></label>
+          <label>Warehouse<select t-model="state.warehouse" t-on-change="() => this.load()"><option value="">All authorized warehouses</option><option t-foreach="state.warehouses" t-as="warehouse" t-key="warehouse.id" t-att-value="warehouse.id"><t t-esc="warehouse.name"/></option></select></label>
         </t>
         <button class="btn btn-primary" t-on-click="load">Refresh</button>
       </section>
