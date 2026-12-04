@@ -244,6 +244,7 @@ class Plan(models.Model):
         self.env['gt.pick.route.exception']._insert(warnings, _CAPABILITY)
         plan._lifecycle_write({'result_fingerprint': engine.digest(plan._sealed_payload())}, _CAPABILITY)
         plan._verify_integrity()
+        plan._prepare_reporting_projection(verified=True)
         return plan
 
     def _sealed_payload(self):
@@ -341,7 +342,7 @@ class Plan(models.Model):
             previous._lifecycle_write({'state': 'superseded', 'superseded_by_id': self.id, 'superseded_at': now}, _CAPABILITY)
             previous.flush_recordset(['state'])
             self._lifecycle_write({'state': 'applied', 'applied_by': self.env.uid, 'applied_at': now}, _CAPABILITY)
-            self._prepare_reporting_projection()
+            self._prepare_reporting_projection(verified=True)
             self.flush_recordset(['state'])
             return self._review_action()
 
@@ -356,18 +357,17 @@ class Plan(models.Model):
                                    'archived_at': fields.Datetime.now()}, _CAPABILITY)
         return self._review_action()
 
-    def _prepare_reporting_projection(self):
+    def _prepare_reporting_projection(self, verified=False):
         """Private upgrade/publication projection; never invent publication dates."""
         for plan in self:
-            if not plan.applied_at:
-                continue
-            plan._verify_integrity()
+            if not verified:
+                plan._verify_integrity()
             source, result = plan.input_snapshot, plan.result_snapshot
             projection = {
                 'version': 1, 'company': source['picking']['company_id'],
                 'warehouse': source['picking']['warehouse_id'],
                 'operation': source['picking']['operation_id'],
-                'picking': plan.original_picking_id, 'published': str(plan.applied_at),
+                'picking': plan.original_picking_id, 'published': str(plan.applied_at) if plan.applied_at else None,
                 'original_mm': result['original']['mm'], 'suggested_mm': result['suggested']['mm'],
                 'saved_seconds': result['original']['seconds'] - result['suggested']['seconds'],
                 'snapshot_seal': plan.result_fingerprint,

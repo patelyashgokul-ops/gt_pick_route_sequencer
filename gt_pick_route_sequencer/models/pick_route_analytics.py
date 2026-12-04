@@ -204,7 +204,10 @@ class Analytics(models.AbstractModel):
             activity=[dict(id=p.id, reference=p.reference, revision=p.revision, state=p.state,
                            generated=str(p.generated_at), applied=str(p.applied_at) if p.applied_at else '',
                            warehouse=p.warehouse_id.display_name, generated_by=p.generated_by.display_name,
-                           applied_by=p.applied_by.display_name or '') for p in activity[:20]],
+                           applied_by=p.applied_by.display_name or '',
+                           original_m=(p.reporting_projection or {}).get('original_mm', 0) / 1000 if p.reporting_projection else None,
+                           suggested_m=(p.reporting_projection or {}).get('suggested_mm', 0) / 1000 if p.reporting_projection else None)
+                      for p in activity[:20]],
             warnings=([f'{excluded} selected publications excluded: missing or invalid verified reporting metrics. Ask an administrator to inspect the upgrade/reporting evidence.'] if excluded else []) +
                 ['Blocked attempts include persisted records only; generation errors are not persisted.',
                  'Historical exception occurrences do not indicate current unresolved issues.'])
