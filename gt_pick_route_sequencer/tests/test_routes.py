@@ -1,4 +1,5 @@
 import copy
+from contextlib import closing
 from unittest.mock import patch
 
 from odoo.exceptions import AccessError, UserError
@@ -247,6 +248,166 @@ class TestPickingRoutes(RouteCase):
         picking.move_line_ids.location_dest_id = self.warehouse.lot_stock_id
         plan = self.generate(picking)
         self.assertEqual(plan.state, 'draft')
+
+    def test_freshness_mutation_matrix(self):
+        picking, layout = self.fixture()
+        plan = self.generate(picking)
+        plan.action_apply_route()
+        for mutation in ('quantity', 'add', 'remove', 'source', 'destination', 'product', 'uom',
+                         'lot', 'source_package', 'destination_package', 'owner', 'demand', 'picked'):
+            with self.subTest(mutation=mutation), closing(self.cr.savepoint()):
+                line = picking.move_line_ids[0]
+                if mutation == 'quantity':
+                    line.quantity = 0.5
+                elif mutation == 'add':
+                    line.copy({'quantity': 0.5})
+                elif mutation == 'remove':
+                    line.unlink()
+                elif mutation == 'source':
+                    line.location_id = picking.move_line_ids[1].location_id
+                elif mutation == 'destination':
+                    line.location_dest_id = self.warehouse.lot_stock_id
+                elif mutation == 'product':
+                    line.product_id = picking.move_line_ids[1].product_id
+                elif mutation == 'uom':
+                    uom = self.env['uom.uom'].create({'name': 'Route half-unit', 'relative_uom_id': line.uom_id.id, 'relative_factor': 0.5})
+                    line.uom_id = uom
+                elif mutation == 'lot':
+                    lot = self.env['stock.lot'].create({'name': 'Route lot fixture', 'product_id': line.product_id.id, 'company_id': picking.company_id.id})
+                    line.lot_id = lot
+                elif mutation in ('source_package', 'destination_package'):
+                    package = self.env['stock.package'].create({'name': 'Route package fixture'})
+                    line.write({('package_id' if mutation == 'source_package' else 'result_package_id'): package.id})
+                elif mutation == 'owner':
+                    line.owner_id = self.env['res.partner'].create({'name': 'Route owner fixture'})
+                elif mutation == 'demand':
+                    line.move_id.product_uom_qty = 2
+                elif mutation == 'picked':
+                    line.picked = True
+                self.assertEqual(plan._check_route_freshness()['status'], 'stale')
+                with self.assertRaises(UserError):
+                    plan.action_current_instructions()
+                with self.assertRaises(UserError):
+                    plan.action_apply_route()
+                self.assertEqual(plan.original_distance_m, 60)
+        self.assertEqual(plan._check_route_freshness()['status'], 'fresh')
+
+    def test_partial_delivery_backorder_independent_route(self):
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        plan.action_apply_route()
+        picking.move_ids[0].product_uom_qty = 2
+        picking.move_ids.picked = True
+        picking.with_context(skip_backorder=True).button_validate()
+        self.assertEqual(picking.state, 'done')
+        backorder = picking.backorder_ids
+        self.assertEqual(len(backorder), 1)
+        self.assertFalse(backorder.gt_current_route_plan_id)
+        self.assertFalse(backorder.gt_route_plan_ids)
+        self.assertTrue(plan._historical_snapshot()['historical'])
+        move = backorder.move_ids[0]
+        self.env['stock.quant']._update_available_quantity(move.product_id, move.location_id, 1)
+        backorder.action_assign()
+        independent = self.generate(backorder)
+        self.assertEqual(independent.revision, 1)
+        self.assertEqual(independent.original_picking_id, backorder.id)
+        self.assertFalse(set(independent.line_ids.mapped('move_line_identity_snapshot')) & set(plan.line_ids.mapped('move_line_identity_snapshot')))
+
+    def test_company_isolation_all_snapshot_models(self):
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        self.reader.write({'company_ids': [(4, self.company_b.id)]})
+        records = (plan, plan.stop_ids, plan.line_ids, plan.leg_ids, plan.coverage_ids)
+        for record in records:
+            with self.assertRaises(AccessError):
+                record.with_user(self.reader).with_context(allowed_company_ids=[self.company_b.id]).read(['id'])
+            self.assertFalse(self.env[record._name].with_user(self.reader).with_context(allowed_company_ids=[self.company_b.id]).search([('id', 'in', record.ids)]))
+        with self.assertRaises(AccessError):
+            picking.with_user(self.supervisor).with_context(allowed_company_ids=[self.company_b.id]).action_generate_pick_route()
+        with self.assertRaises(AccessError):
+            plan.with_user(self.manager).with_context(allowed_company_ids=[self.company_b.id]).action_apply_route()
+
+    def test_same_company_warehouse_isolation(self):
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        self.assertEqual(plan.warehouse_id, self.warehouse)
+        self.assertNotEqual(plan.warehouse_id, self.warehouse_a2)
+        self.assertTrue(all(row.warehouse_id == self.warehouse for row in plan.stop_ids))
+        self.assertTrue(all(row.warehouse_id == self.warehouse for row in plan.line_ids))
+        picking.move_line_ids[0].location_id = self.warehouse_a2.lot_stock_id
+        self.assertEqual(plan._check_route_freshness()['status'], 'stale')
+        with self.assertRaisesRegex(UserError, 'WAREHOUSE_MISMATCH'):
+            self.generate(picking)
+
+    def test_unsupported_and_missing_configuration_matrix(self):
+        picking, layout = self.fixture()
+        for mutation, code in [('draft', 'INVALID_PICKING_STATE'), ('cancel', 'INVALID_PICKING_STATE'),
+                               ('incoming', 'ROUTING_DISABLED'), ('scrap', 'UNSUPPORTED_OPERATION'),
+                               ('packing', 'UNSUPPORTED_OPERATION'), ('no_layout', 'NO_ACTIVE_LAYOUT')]:
+            with self.subTest(mutation=mutation), closing(self.cr.savepoint()):
+                if mutation == 'draft':
+                    picking.move_ids.state = 'draft'
+                elif mutation == 'cancel':
+                    picking.action_cancel()
+                elif mutation == 'incoming':
+                    # Standard operation field, not a misleading operation name.
+                    picking.picking_type_id = self.warehouse.in_type_id
+                elif mutation == 'scrap':
+                    picking.move_ids[0].is_scrap = True
+                elif mutation == 'packing':
+                    self.warehouse.pack_type_id = picking.picking_type_id
+                elif mutation == 'no_layout':
+                    layout.action_archive()
+                with self.assertRaisesRegex((UserError, engine.RouteError), code):
+                    self.generate(picking)
+
+    def test_valid_zero_saving_and_report_safe_access(self):
+        picking, _ = self.fixture()
+        picking.move_ids[1:].write({'product_uom_qty': 0})
+        plan = self.generate(picking)
+        self.assertEqual(plan.distance_saved_m, 0)
+        plan.action_apply_route()
+        self.assertTrue(plan.with_user(self.reader)._current_instructions()['result']['suggested']['stops'])
+        self.assertEqual(plan.with_user(self.reader)._historical_snapshot()['publication_state'], 'applied')
+
+    def test_no_mandatory_route_for_standard_processing(self):
+        picking, _ = self.fixture()
+        self.assertFalse(picking.gt_route_plan_ids)
+        picking.move_ids.picked = True
+        picking.button_validate()
+        self.assertEqual(picking.state, 'done')
+
+    def test_multi_record_public_action_rejection(self):
+        picking, _ = self.fixture()
+        with self.assertRaises(ValueError):
+            (picking | picking.copy()).action_generate_pick_route()
+
+    def test_view_loading_and_form_architecture(self):
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        view = plan.get_view(view_id=self.env.ref('gt_pick_route_sequencer.view_route_plan_form').id, view_type='form')
+        self.assertIn('Reservation Coverage', view['arch'])
+        self.assertIn('Walking Paths', view['arch'])
+        self.assertIn('action_apply_route', view['arch'])
+
+    def test_application_failure_rolls_back_superseding(self):
+        picking, _ = self.fixture()
+        first = self.generate(picking)
+        first.action_apply_route()
+        picking.move_ids[0].product_uom_qty = 2
+        new = self.generate(picking)
+        original = type(new)._lifecycle_write
+
+        def injected(records, values, capability):
+            if values.get('state') == 'applied':
+                raise RuntimeError('injected publication failure')
+            return original(records, values, capability)
+
+        with patch.object(type(new), '_lifecycle_write', injected):
+            with self.assertRaisesRegex(RuntimeError, 'injected'):
+                new.action_apply_route()
+        self.assertEqual(first.state, 'applied')
+        self.assertEqual(new.state, 'draft')
 
 
 class TestEngine(RouteCase):
