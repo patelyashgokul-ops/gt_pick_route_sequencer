@@ -160,7 +160,7 @@ class Layout(models.Model):
 
     end_node_id = fields.Many2one('gt.pick.route.node',ondelete='restrict',copy=False)
 
-    walking_speed_mps = fields.Float(default=1.0,required=True,help='Metres per second; supported range 0.1 to 3.0.')
+    walking_speed_mps = fields.Float(string='Walking Speed (m/s)',default=1.0,required=True,help='Metres per second; supported range 0.1 to 3.0.')
 
     validation_status = fields.Selection([('unchecked','Unchecked'),('valid','Valid'),('invalid','Invalid')],default='unchecked',readonly=True,copy=False)
 
@@ -492,9 +492,9 @@ class Node(models.Model):
 
     node_type=fields.Selection([('junction','Junction'),('aisle','Aisle access'),('bin','Bin access'),('station','Start/finish station')],required=True,default='junction')
 
-    x_coordinate=fields.Float(required=True,digits=(12,3))
+    x_coordinate=fields.Float(string='X Coordinate (m)',required=True,digits=(12,3))
 
-    y_coordinate=fields.Float(required=True,digits=(12,3))
+    y_coordinate=fields.Float(string='Y Coordinate (m)',required=True,digits=(12,3))
 
     _code=models.Constraint('unique(layout_id,code)','Node code must be unique per layout.')
 
@@ -546,7 +546,12 @@ class Edge(models.Model):
 
     to_node_id=fields.Many2one('gt.pick.route.node',required=True,ondelete='restrict')
 
-    distance_m=fields.Float(compute='_distance',store=True,digits=(12,3))
+    distance_m=fields.Float(string='Walking Distance (m)',compute='_distance',store=True,digits=(12,3))
+
+    @api.depends('from_node_id.code', 'to_node_id.code')
+    def _compute_display_name(self):
+        for edge in self:
+            edge.display_name = '%s → %s' % (edge.from_node_id.code or '?', edge.to_node_id.code or '?')
 
     _self=models.Constraint('CHECK(from_node_id<>to_node_id)','Self connections are forbidden.')
 

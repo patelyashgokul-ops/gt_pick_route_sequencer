@@ -245,6 +245,11 @@ class TestDashboard(RouteCase):
         picking.unlink()
         second.action_cancel()
         second.unlink()
+        quants = self.env['stock.quant'].search([('location_id', 'child_of', self.warehouse.view_location_id.id)])
+        for quant in quants:
+            self.assertFalse(quant.reserved_quantity)
+            self.env['stock.quant']._update_available_quantity(quant.product_id, quant.location_id, -quant.quantity,
+                lot_id=quant.lot_id, package_id=quant.package_id, owner_id=quant.owner_id)
         self.warehouse.with_user(self.manager).write({'active': False})
         self.assertEqual(self.analytics(self.supervisor).get_dashboard()['metrics']['publications'], 0)
         self.assertEqual(set(self.analytics().get_drilldown({}, 'savings')['domain'][0][2]), {plan.id, other_plan.id})
