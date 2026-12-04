@@ -4,15 +4,14 @@
     <field name="tag">gt_pick_route_sequencer.dashboard</field>
   </record>
   <menuitem id="menu_dashboard" name="Dashboard" parent="menu_root" action="action_route_dashboard" sequence="1" groups="group_supervisor"/>
-  <record id="view_route_plan_search" model="ir.ui.view">
-    <field name="arch" type="xml"><search>
-      <field name="reference"/><field name="warehouse_id"/><field name="company_id"/>
+  <record id="view_route_plan_reporting_search" model="ir.ui.view">
+    <field name="name">gt.pick.route.plan.reporting.search</field>
+    <field name="model">gt.pick.route.plan</field>
+    <field name="inherit_id" ref="view_route_plan_search"/>
+    <field name="arch" type="xml"><xpath expr="//search" position="inside">
       <filter name="publications" string="Genuine Publication History (revision level)" domain="[('applied_at','!=',False)]"/>
-      <filter name="generated_date" string="Generated Date" date="generated_at"/>
       <filter name="applied_date" string="Application Date" date="applied_at"/>
-      <filter name="blocked" string="Recorded Blocked Attempts" domain="[('calculation_succeeded','=',False)]"/>
-      <filter name="warehouse" string="Warehouse" context="{'group_by':'warehouse_id'}"/>
-      <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
-    </search></field>
+      <filter name="recorded_blocked" string="Recorded Blocked Attempts" domain="[('calculation_succeeded','=',False)]"/>
+    </xpath></field>
   </record>
 </odoo>

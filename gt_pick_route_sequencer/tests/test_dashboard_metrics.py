@@ -80,6 +80,11 @@ class TestDashboard(RouteCase):
         action = self.analytics().get_drilldown({}, 'savings')
         self.assertEqual(set(action['domain'][0][2]), {latest.id, second.id, third.id})
         self.assertNotIn(earlier.id, action['domain'][0][2])
+        self.assertEqual(set(self.analytics().get_drilldown({}, 'warehouse', old.id)['domain'][0][2]), {latest.id, second.id})
+        trend_ids = set()
+        for bucket in data['trend']:
+            trend_ids.update(self.analytics().get_drilldown({}, 'trend', bucket['key'])['domain'][0][2])
+        self.assertEqual(trend_ids, {latest.id, second.id, third.id})
         for kind, expected in [('publications', 4), ('applied_pickings', 3), ('generated', 4)]:
             self.assertEqual(len(self.analytics().get_drilldown({}, kind)['domain'][0][2]), expected)
         filtered = self.analytics().get_dashboard({'warehouse_ids': [old.id]})
@@ -147,6 +152,7 @@ class TestDashboard(RouteCase):
         self.assertEqual(data['metrics']['generated'], 2)
         self.assertEqual(data['metrics']['exceptions'], 2)
         self.assertEqual(data['exceptions'][0]['code'], 'PARTIAL_RESERVATION')
+        self.assertEqual(len(self.analytics().get_drilldown({}, 'exceptions', ['PARTIAL_RESERVATION', 'warning'])['domain'][0][2]), 2)
         self.assertEqual(data['activity'][0]['id'], draft.id)
         plan.action_archive_route()
         self.assertEqual(self.analytics().get_dashboard()['metrics']['saved_m'], original['saved_m'])
@@ -194,19 +200,24 @@ class TestDashboard(RouteCase):
         with self.assertRaises(AccessError):
             self.analytics(outsider).get_dashboard()
         self.manager.write({'company_ids': [(4, self.company_b.id)]})
+        b_manager = new_test_user(self.env, login='dashboard_company_b_manager',
+            groups='gt_pick_route_sequencer.group_manager', company_id=self.company_b.id,
+            company_ids=[(6, 0, [self.company_b.id])])
         original = self.env, self.manager, self.warehouse, self.company_a
         try:
             self.env = self.env['stock.picking'].with_company(self.company_b).env
-            self.manager = self.manager.with_company(self.company_b)
+            self.manager = b_manager.with_company(self.company_b)
             self.warehouse = self.warehouse_b1
             self.company_a = self.company_b
             picking, _ = self.fixture()
+            picking.move_line_ids[0].quantity = 0.5
             plan = self.generate(picking)
             plan.action_apply_route()
         finally:
             self.env, self.manager, self.warehouse, self.company_a = original
         company_a = self.analytics(self.supervisor).get_dashboard()
         self.assertEqual(company_a['metrics']['publications'], 0)
+        self.assertEqual(company_a['metrics']['exceptions'], 0)
         both = self.analytics().with_context(allowed_company_ids=[self.company_a.id, self.company_b.id])
         b = both.get_dashboard({'company_ids': [self.company_b.id]})
         self.assertEqual(b['metrics']['saved_m'], 20)
