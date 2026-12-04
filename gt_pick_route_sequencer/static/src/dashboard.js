@@ -43,6 +43,18 @@ export class RouteDashboard extends Component {
     format(value) {
         return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
     }
+    timeUnit(seconds) {
+        return seconds >= 3600 ? { divisor: 3600, symbol: "h", label: "Hours" }
+            : seconds >= 60 ? { divisor: 60, symbol: "min", label: "Minutes" }
+                : { divisor: 1, symbol: "s", label: "Seconds" };
+    }
+    cardValue(card) {
+        const value = this.state.payload.metrics[card[0]];
+        return this.format(card[0] === "saved_seconds" ? value / this.timeUnit(value).divisor : value);
+    }
+    cardUnit(card) {
+        return card[0] === "saved_seconds" ? this.timeUnit(this.state.payload.metrics.saved_seconds).symbol : card[3];
+    }
     filters() {
         const filters = { period: this.state.period };
         if (this.state.company === "all") {

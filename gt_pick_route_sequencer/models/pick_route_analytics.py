@@ -206,6 +206,7 @@ class Analytics(models.AbstractModel):
         for exception in exceptions:
             categories[(exception.code, exception.severity)].append(exception)
         return dict(version=1, generated_at=fields.Datetime.to_string(fields.Datetime.now()),
+            drilldowns=['generated', 'publications', 'applied_pickings', 'savings', 'blocked', 'exceptions', 'warehouse', 'trend', 'activity'],
             scope={k: v for k, v in scope.items() if k not in ('warehouses', 'first', 'last', 'start', 'end')},
             interval=dict(start=str(scope['start']), end=str(scope['end']), first=str(scope['first']), last=str(scope['last']),
                           week_start=('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')[scope['week_start']],

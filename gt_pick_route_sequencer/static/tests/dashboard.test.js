@@ -27,6 +27,10 @@ test("dashboard retains the newest filter response and does not show errors as z
     pending[0].resolve(payload("older"));
     await animationFrame();
     expect(component.state.payload.generated_at).toBe("newer");
+    component.state.payload.metrics.saved_seconds = 200;
+    expect(component.cardUnit(["saved_seconds"])).toBe("min");
+    expect(component.cardValue(["saved_seconds"])).toBe("3.33");
+    expect(component.timeUnit(7200).symbol).toBe("h");
     const failure = component.load();
     pending[2].reject(new Error("unavailable"));
     await failure;
