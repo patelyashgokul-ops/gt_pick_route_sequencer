@@ -1,0 +1,189 @@
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
+
+import pytz
+
+from odoo import fields
+from odoo.exceptions import AccessError, ValidationError
+
+from .common import RouteCase
+from . import test_routes
+from ..models.pick_route_analytics import reporting_dates, totals, utc_boundary
+
+
+class TestDashboard(RouteCase):
+    fixture = test_routes.TestPickingRoutes.fixture
+    generate = test_routes.TestPickingRoutes.generate
+    stock_snapshot = test_routes.TestPickingRoutes.stock_snapshot
+
+    def analytics(self, user=None):
+        return self.env['gt.pick.route.analytics'].with_user(user or self.manager)
+
+    def resized(self, picking, layout, original, suggested, speed=1):
+        revision = layout.browse(layout.action_new_revision()['res_id'])
+        height = (original - suggested) / 2
+        width = suggested / 2 - height
+        for node in revision.node_ids:
+            node.write({'x_coordinate': width if node.code in ('B', 'C') else 0,
+                        'y_coordinate': height if node.code in ('A', 'B') else 0})
+        revision.walking_speed_mps = speed
+        revision.action_activate()
+        plan = self.generate(picking)
+        self.assertAlmostEqual(plan.original_distance_m, original)
+        self.assertAlmostEqual(plan.suggested_distance_m, suggested)
+        plan.action_apply_route()
+        return plan, revision
+
+    def test_reference_fixture_and_exact_drilldowns(self):
+        picking, layout = self.fixture()
+        earlier, layout = self.resized(picking, layout, 240, 190)
+        latest, layout = self.resized(picking, layout, 300, 210)
+        for line in picking.move_line_ids:
+            self.env['stock.quant']._update_available_quantity(line.product_id, line.location_id, 1)
+        picking2 = picking.copy()
+        picking2.action_confirm()
+        picking2.action_assign()
+        second, _ = self.resized(picking2, layout, 200, 140, 2)
+        # Use a genuine independent second warehouse and its real stock.
+        old = self.warehouse
+        self.warehouse = self.warehouse_a2
+        try:
+            picking3, layout3 = self.fixture()
+            third, _ = self.resized(picking3, layout3, 500, 400, 1.25)
+        finally:
+            self.warehouse = old
+        before = self.stock_snapshot(picking)
+        data = self.analytics().get_dashboard()
+        m = data['metrics']
+        for key, value in dict(applied_pickings=3, pickings=3, publications=4,
+                               original_m=1000, suggested_m=750, saved_m=250,
+                               improvement=25, saved_seconds=200).items():
+            self.assertAlmostEqual(m[key], value, msg=key)
+        warehouses = {r['warehouse_id']: r for r in data['comparison']}
+        self.assertEqual(warehouses[old.id]['saved_m'], 150)
+        self.assertEqual(warehouses[old.id]['saved_seconds'], 120)
+        self.assertEqual(warehouses[self.warehouse_a2.id]['improvement'], 20)
+        self.assertEqual(sum(r['original_m'] for r in data['trend']), m['original_m'])
+        self.assertEqual(sum(r['saved_seconds'] for r in data['trend']), m['saved_seconds'])
+        action = self.analytics().get_drilldown({}, 'savings')
+        self.assertEqual(set(action['domain'][0][2]), {latest.id, second.id, third.id})
+        self.assertNotIn(earlier.id, action['domain'][0][2])
+        for kind, expected in [('publications', 4), ('applied_pickings', 3), ('generated', 4)]:
+            self.assertEqual(len(self.analytics().get_drilldown({}, kind)['domain'][0][2]), expected)
+        filtered = self.analytics().get_dashboard({'warehouse_ids': [old.id]})
+        self.assertEqual(filtered['metrics']['saved_m'], 150)
+        multi = self.analytics().get_dashboard({'warehouse_ids': [old.id, self.warehouse_a2.id]})
+        self.assertEqual(multi['metrics']['saved_m'], 250)
+        self.assertEqual(before, self.stock_snapshot(picking))
+
+    def test_default_dates_presets_and_dst(self):
+        today = date(2024, 3, 10)
+        expected = {
+            'today': (today, today), 'yesterday': (date(2024, 3, 9), date(2024, 3, 9)),
+            'this_week': (date(2024, 3, 4), today),
+            'last_week': (date(2024, 2, 26), date(2024, 3, 3)),
+            'this_month': (date(2024, 3, 1), date(2024, 3, 31)),
+            'last_month': (date(2024, 2, 1), date(2024, 2, 29)),
+        }
+        for preset, dates in expected.items():
+            self.assertEqual(reporting_dates(preset, today), dates)
+        tz = pytz.timezone('America/New_York')
+        for first, hours in [(date(2024, 3, 10), 23), (date(2024, 11, 3), 25)]:
+            self.assertEqual((utc_boundary(first + timedelta(days=1), tz) - utc_boundary(first, tz)).total_seconds(), hours * 3600)
+        self.manager.tz = 'Asia/Kolkata'
+        scope = self.analytics()._get_reporting_scope({'period': 'custom', 'start': '2024-02-29', 'end': '2024-02-29'})
+        self.assertEqual(scope['start'], datetime(2024, 2, 28, 18, 30))
+        self.assertEqual(scope['end'], datetime(2024, 2, 29, 18, 30))
+        default = self.analytics().get_dashboard()
+        self.assertEqual(default['scope']['company_ids'], [self.company_a.id])
+        self.assertTrue(default['interval']['first'].endswith('-01'))
+
+    def test_parameter_and_role_rejections(self):
+        for user in (self.reader,):
+            with self.assertRaises(AccessError):
+                self.analytics(user).get_dashboard()
+        self.analytics(self.supervisor).get_dashboard()
+        for values in ({'domain': []}, {'period': 'forever'}, {'company_ids': '1'}, {'company_ids': [True]},
+                       {'warehouse_ids': [-1]}, {'period': 'custom', 'start': '2024-03-01', 'end': '2024-02-01'},
+                       {'period': 'custom', 'start': 'x', 'end': 'x'}):
+            with self.subTest(values=values), self.assertRaises(ValidationError):
+                self.analytics().get_dashboard(values)
+        for values in ({'company_ids': [self.company_b.id]}, {'warehouse_ids': [self.warehouse_b1.id]}):
+            with self.assertRaises(AccessError):
+                self.analytics().get_dashboard(values)
+        with self.assertRaises(ValidationError):
+            self.analytics().get_drilldown({}, 'sql')
+        with self.assertRaises(AccessError):
+            self.analytics().get_drilldown({}, 'activity', 999999)
+
+    def test_draft_idempotence_archive_partial_and_quality(self):
+        picking, layout = self.fixture()
+        picking.move_line_ids[0].quantity = 0.5
+        plan = self.generate(picking)
+        self.assertEqual(self.generate(picking), plan)
+        plan.action_apply_route()
+        stamp = plan.applied_at
+        plan.action_apply_route()
+        self.assertEqual(plan.applied_at, stamp)
+        original = self.analytics().get_dashboard()['metrics']
+        picking.move_line_ids[0].quantity = 0.25
+        draft = self.generate(picking)
+        data = self.analytics().get_dashboard()
+        self.assertEqual(data['metrics']['publications'], 1)
+        self.assertEqual(data['metrics']['saved_m'], original['saved_m'])
+        self.assertEqual(data['metrics']['generated'], 2)
+        self.assertEqual(data['metrics']['exceptions'], 2)
+        self.assertEqual(data['exceptions'][0]['code'], 'PARTIAL_RESERVATION')
+        self.assertEqual(data['activity'][0]['id'], draft.id)
+        plan.action_archive_route()
+        self.assertEqual(self.analytics().get_dashboard()['metrics']['saved_m'], original['saved_m'])
+        # Deliberate SQL damage tests the exclusion boundary, not fixture creation.
+        self.cr.execute('UPDATE gt_pick_route_plan SET reporting_digest=%s WHERE id=%s', ['invalid', plan.id])
+        plan.invalidate_recordset()
+        data = self.analytics().get_dashboard()
+        self.assertEqual(data['metrics']['excluded'], 1)
+        self.assertEqual(data['metrics']['pickings'], 0)
+        self.assertTrue(data['warnings'])
+
+    def test_historical_cutoff_and_tie_breaking(self):
+        picking, layout = self.fixture()
+        with patch.object(fields.Datetime, 'now', return_value=datetime(2024, 1, 10, 12)):
+            first = self.generate(picking)
+            first.action_apply_route()
+        picking.move_line_ids[0].quantity = 0.5
+        with patch.object(fields.Datetime, 'now', return_value=datetime(2024, 2, 5, 12)):
+            second = self.generate(picking)
+            second.action_apply_route()
+        jan = {'period': 'custom', 'start': '2024-01-01', 'end': '2024-01-31'}
+        self.assertEqual(self.analytics().get_drilldown(jan, 'savings')['domain'][0][2], first.ids)
+        full = dict(jan, end='2024-02-29')
+        self.assertEqual(self.analytics().get_drilldown(full, 'savings')['domain'][0][2], second.ids)
+        self.assertEqual(sum(r['saved_m'] for r in self.analytics().get_dashboard(full)['trend']), second.distance_saved_m)
+
+    def test_restricted_stock_and_orphan_scope(self):
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        plan.action_apply_route()
+        self.env['ir.access'].create({'name': 'Dashboard restricted picking',
+            'model_id': self.env['ir.model']._get_id('stock.picking'),
+            'operation': 'r', 'domain': str([('id', '!=', picking.id)])})
+        self.assertEqual(self.analytics(self.supervisor).get_dashboard()['metrics']['publications'], 0)
+        self.assertEqual(self.analytics(self.supervisor).get_drilldown({}, 'savings')['domain'][0][2], [])
+
+    def test_zero_and_weighted_formulas(self):
+        self.assertEqual(totals([])['improvement'], 0)
+        self.assertEqual(totals([dict(original_mm=0, suggested_mm=0, saved_seconds=0)])['pickings'], 1)
+        self.assertEqual(totals([dict(original_mm=100000, suggested_mm=50000, saved_seconds=50),
+                                 dict(original_mm=900000, suggested_mm=810000, saved_seconds=90)])['improvement'], 14)
+        self.assertEqual(totals([dict(original_mm=100000, suggested_mm=100000, saved_seconds=0)])['saved_m'], 0)
+
+    def test_query_failure_is_not_zero_and_limit(self):
+        with patch(type(self.analytics()), '_bounded', side_effect=RuntimeError('query unavailable')):
+            with self.assertRaises(RuntimeError):
+                self.analytics().get_dashboard()
+        picking, _ = self.fixture()
+        plan = self.generate(picking)
+        plan.action_apply_route()
+        with patch('odoo.addons.gt_pick_route_sequencer.models.pick_route_analytics.LIMIT', 0):
+            with self.assertRaises(ValidationError):
+                self.analytics().get_dashboard()
