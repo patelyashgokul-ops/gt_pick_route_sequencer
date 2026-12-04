@@ -1,2 +1,2 @@
-from . import configuration
-from . import stock
+from . import configuration
+from . import stock
