@@ -262,10 +262,34 @@ class TestDashboard(RouteCase):
         self.assertEqual(data['metrics']['generated'], 2)
         self.assertEqual(data['metrics']['publications'], 2)
         self.assertEqual(data['metrics']['pickings'], 1)
-        self.assertEqual(data['metrics']['exceptions'], 2)
+        self.assertEqual(data['metrics']['exceptions'], 3)
+        self.assertEqual(data['metrics']['blocked'], 1)
         self.assertGreater(data['metrics']['saved_m'], 0)
         plan.with_env(self.env)._load_optional_demonstration()
         self.assertEqual(self.analytics().get_dashboard({'warehouse_ids': [warehouse.id]})['metrics']['publications'], 2)
+
+    def test_recorded_blocked_attempt_and_inventory_safety(self):
+        picking, layout = self.fixture()
+        # A missing storage mapping is a real configuration failure, produced
+        # through supported draft-revision edits, never an inserted fake result.
+        draft = layout.browse(layout.action_new_revision()['res_id'])
+        draft.bin_ids[0].unlink()
+        draft.action_activate()
+        before = self.stock_snapshot(picking)
+        action = picking.action_generate_recorded_pick_route()
+        blocked = picking.env['gt.pick.route.plan'].browse(action['res_id'])
+        self.assertEqual(blocked.state, 'blocked')
+        self.assertFalse(blocked.calculation_succeeded)
+        self.assertTrue(blocked.exception_ids.filtered(lambda e: e.severity == 'blocking'))
+        data = self.analytics().get_dashboard()
+        self.assertEqual(data['metrics']['blocked'], 1)
+        self.assertEqual(data['metrics']['generated'], 0)
+        self.assertEqual(data['metrics']['publications'], 0)
+        self.assertEqual(data['metrics']['saved_m'], 0)
+        self.assertEqual(self.analytics().get_drilldown({}, 'blocked')['domain'][0][2], blocked.ids)
+        blocked.action_archive_route()
+        self.assertEqual(self.analytics().get_dashboard()['metrics']['blocked'], 1)
+        self.assertEqual(before, self.stock_snapshot(picking))
 
     def test_query_failure_is_not_zero_and_limit(self):
         with patch.object(type(self.analytics()), '_bounded', side_effect=RuntimeError('query unavailable')):

@@ -10,7 +10,7 @@
       <filter name="publications" string="Genuine Publication History (revision level)" domain="[('applied_at','!=',False)]"/>
       <filter name="generated_date" string="Generated Date" date="generated_at"/>
       <filter name="applied_date" string="Application Date" date="applied_at"/>
-      <filter name="blocked" string="Recorded Blocked Attempts" domain="[('state','=','blocked')]"/>
+      <filter name="blocked" string="Recorded Blocked Attempts" domain="[('calculation_succeeded','=',False)]"/>
       <filter name="warehouse" string="Warehouse" context="{'group_by':'warehouse_id'}"/>
       <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
     </search></field>
