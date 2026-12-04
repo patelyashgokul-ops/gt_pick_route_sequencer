@@ -177,7 +177,7 @@ def validate(data, result):
         route = result[route_type]
         stops, legs = route['stops'], route['legs']
         actual = [line for s in stops for line in s['lines']]
-        require(Counter(l['id'] for l in actual) == Counter(expected), 'Missing or duplicate eligible lines.')
+        require(Counter(l['id'] for l in actual) == Counter(expected.keys()), 'Missing or duplicate eligible lines.')
         require(all(l == expected[l['id']] for l in actual), 'Changed stock line snapshot.')
         if route_type == 'original' or result['selection_reason'] == 'baseline_fallback':
             require(actual == data['lines'], 'Changed baseline ordering.')

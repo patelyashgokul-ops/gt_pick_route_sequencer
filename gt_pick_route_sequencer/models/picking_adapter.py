@@ -155,7 +155,9 @@ class PickingAdapter(models.AbstractModel):
                            'mm': round(e.distance_m * 1000)}
                           for e in layout.edge_ids.filtered('active').sorted('id')],
                 'bins': [{'location_id': b.location_id.id, 'location_name': b.location_id.display_name,
-                          'node_id': b.node_id.id, 'aisle_code': b.aisle_id.code or '',
+                          'node_id': b.node_id.id, 'node_code': b.node_id.code,
+                          'x': b.node_id.x_coordinate, 'y': b.node_id.y_coordinate,
+                          'aisle_code': b.aisle_id.code or '',
                           'rack_code': b.rack_code or '', 'shelf_code': b.shelf_code or '',
                           'bin_code': b.bin_code or '', 'priority': b.manual_sequence}
                          for b in active_bins.sorted('id')],
