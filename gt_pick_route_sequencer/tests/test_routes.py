@@ -70,6 +70,8 @@ class TestPickingRoutes(RouteCase):
         self.assertAlmostEqual(plan.saving_percentage, 100 / 3)
         self.assertEqual(plan.estimated_time_saved_seconds, 20)
         self.assertEqual(len(plan.line_ids), 6)
+        self.assertEqual(len(plan.original_stop_ids), 3)
+        self.assertEqual(len(plan.suggested_stop_ids), 3)
         self.assertEqual(len(plan.leg_ids), 8)
         self.assertEqual(before, self.stock_snapshot(picking))
         plan.action_apply_route()

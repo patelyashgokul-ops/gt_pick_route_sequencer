@@ -47,10 +47,10 @@
           <field name="estimated_time_saved_seconds"/><field name="selection_reason"/><field name="optimization_budget_status"/>
         </group></group>
         <notebook>
-          <page string="Original Route"><field name="stop_ids" domain="[('route_type','=','original')]" readonly="1">
+          <page string="Original Route"><field name="original_stop_ids" readonly="1">
             <list create="0" edit="0" delete="0"><field name="sequence"/><field name="location_name_snapshot"/><field name="bin_code_snapshot"/><field name="arrival_distance_m"/><field name="cumulative_distance_m"/></list>
           </field></page>
-          <page string="Suggested Route"><field name="stop_ids" domain="[('route_type','=','suggested')]" readonly="1">
+          <page string="Suggested Route"><field name="suggested_stop_ids" readonly="1">
             <list create="0" edit="0" delete="0"><field name="sequence"/><field name="location_name_snapshot"/><field name="bin_code_snapshot"/><field name="arrival_distance_m"/><field name="cumulative_distance_m"/></list>
           </field></page>
           <page string="Detailed Operations"><field name="line_ids" readonly="1">
