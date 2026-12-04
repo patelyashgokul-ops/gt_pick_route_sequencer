@@ -8,7 +8,7 @@ Use Odoo 20 Community and its supported Python/PostgreSQL environment. Install s
 4. In Settings → Users, assign the appropriate Pick Route group. User reads permitted published instructions and history; Supervisor also generates/reviews routes and accesses analytics; Manager also configures layouts and applies routes. Manager implies Inventory Manager, so assign it deliberately. Standard Inventory users retain normal stock workflows without route approval.
 5. Open Inventory → Pick Route Sequencer. Begin with Warehouse Layouts. Routing is disabled by default on operation types.
 
-PDFs require the report renderer supported by your Odoo deployment: the verification environment uses patched wkhtmltopdf 0.12.6.1. Ensure the Odoo service can execute it and reach its report assets. An HTML report preview does not establish working PDF generation.
+PDFs require the report renderer supported by your Odoo deployment: the verification environment uses wkhtmltopdf 0.12.6 with patched Qt. Ensure the Odoo service can execute it and reach its report assets. An HTML report preview does not establish working PDF generation.
 
 A no-demo installation creates no sample layouts, route plans or reserved demo picking. Optional demo data belongs in a separate training database; it creates a dedicated warehouse, real sample stock reservations, applied history and a recorded exception.
 
