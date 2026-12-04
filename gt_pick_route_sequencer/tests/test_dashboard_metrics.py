@@ -28,7 +28,7 @@ class TestDashboard(RouteCase):
     def analytics(self, user=None):
         return self.env['gt.pick.route.analytics'].with_user(user or self.manager)
 
-    def resized(self, picking, layout, original, suggested, speed=1):
+    def resized(self, picking, layout, original, suggested, speed=1, *, publish=True):
         revision = layout.browse(layout.action_new_revision()['res_id'])
         height = (original - suggested) / 2
         width = suggested / 2 - height
@@ -43,7 +43,8 @@ class TestDashboard(RouteCase):
         plan = self.generate(picking)
         self.assertAlmostEqual(plan.original_distance_m, original)
         self.assertAlmostEqual(plan.suggested_distance_m, suggested)
-        plan.action_apply_route()
+        if publish:
+            plan.action_apply_route()
         return plan, revision
 
     def test_reference_fixture_and_exact_drilldowns(self):
@@ -141,7 +142,7 @@ class TestDashboard(RouteCase):
     def test_draft_idempotence_archive_partial_and_quality(self):
         picking, layout = self.fixture()
         picking.move_line_ids[0].quantity = 0.5
-        plan = self.generate(picking)
+        plan, layout = self.resized(picking, layout, 300, 210, publish=False)
         self.assertEqual(self.generate(picking), plan)
         plan.action_apply_route()
         stamp = plan.applied_at
@@ -149,10 +150,13 @@ class TestDashboard(RouteCase):
         self.assertEqual(plan.applied_at, stamp)
         original = self.analytics().get_dashboard()['metrics']
         picking.move_line_ids[0].quantity = 0.25
-        draft = self.generate(picking)
+        draft, layout = self.resized(picking, layout, 360, 240, publish=False)
+        self.assertEqual(draft.distance_saved_m, 120)
         data = self.analytics().get_dashboard()
         self.assertEqual(data['metrics']['publications'], 1)
         self.assertEqual(data['metrics']['saved_m'], original['saved_m'])
+        self.assertEqual(data['metrics']['saved_m'], 90)
+        self.assertEqual(self.analytics().get_drilldown({}, 'savings')['domain'][0][2], plan.ids)
         self.assertEqual(data['metrics']['generated'], 2)
         self.assertEqual(data['metrics']['exceptions'], 2)
         self.assertEqual(data['exceptions'][0]['code'], 'PARTIAL_RESERVATION')
@@ -213,10 +217,9 @@ class TestDashboard(RouteCase):
             self.manager = b_manager.with_context(allowed_company_ids=[self.company_b.id]).with_company(self.company_b)
             self.warehouse = self.warehouse_b1.with_env(self.env)
             self.company_a = self.company_b.with_env(self.env)
-            picking, _ = self.fixture()
+            picking, layout = self.fixture()
             picking.move_line_ids[0].quantity = 0.5
-            plan = self.generate(picking)
-            plan.action_apply_route()
+            plan, _ = self.resized(picking, layout, 3000, 2000)
         finally:
             self.env, self.manager, self.warehouse, self.company_a = original
         company_a = self.analytics(self.supervisor).get_dashboard()
@@ -224,9 +227,9 @@ class TestDashboard(RouteCase):
         self.assertEqual(company_a['metrics']['exceptions'], 0)
         both = self.analytics().with_context(allowed_company_ids=[self.company_a.id, self.company_b.id])
         b = both.get_dashboard({'company_ids': [self.company_b.id]})
-        self.assertEqual(b['metrics']['saved_m'], 20)
+        self.assertEqual(b['metrics']['saved_m'], 1000)
         self.assertEqual(b['metrics']['publications'], 1)
-        self.assertEqual(both.get_dashboard({'company_ids': [self.company_a.id, self.company_b.id]})['metrics']['saved_m'], 20)
+        self.assertEqual(both.get_dashboard({'company_ids': [self.company_a.id, self.company_b.id]})['metrics']['saved_m'], 1000)
         with self.assertRaises(AccessError):
             both.get_dashboard({'company_ids': [self.company_a.id], 'warehouse_ids': [self.warehouse_b1.id]})
 
