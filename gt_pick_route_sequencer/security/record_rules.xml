@@ -1,0 +1,7 @@
+<odoo>
+<record id="rule_layout_company" model="ir.rule"><field name="name">Route layout company isolation</field><field name="model_id" ref="model_gt_pick_route_layout"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+<record id="rule_aisle_company" model="ir.rule"><field name="name">Route aisle company isolation</field><field name="model_id" ref="model_gt_pick_route_aisle"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+<record id="rule_node_company" model="ir.rule"><field name="name">Route node company isolation</field><field name="model_id" ref="model_gt_pick_route_node"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+<record id="rule_edge_company" model="ir.rule"><field name="name">Route edge company isolation</field><field name="model_id" ref="model_gt_pick_route_edge"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+<record id="rule_bin_company" model="ir.rule"><field name="name">Route bin company isolation</field><field name="model_id" ref="model_gt_pick_route_bin"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+</odoo>
