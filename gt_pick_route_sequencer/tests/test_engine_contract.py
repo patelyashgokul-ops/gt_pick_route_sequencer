@@ -253,3 +253,17 @@ class TestEngineContract(BaseCase):
         for key in ('nodes', 'edges', 'bins'):
             source['layout'][key].reverse()
         self.assertEqual(engine.calculate(source), result)
+
+    def test_historical_algorithm_validation_and_version_binding(self):
+        source = rectangle()
+        source['algorithm'] = engine.VERSION
+        result = engine.calculate(source)
+        legacy = copy.deepcopy(result)
+        legacy['algorithm_version'] = '3.0.0'
+        with self.assertRaises(engine.RouteError):
+            engine.validate(source, legacy)
+        source['algorithm'] = '3.0.0'
+        self.assertTrue(engine.validate(source, legacy))
+        source['algorithm'] = legacy['algorithm_version'] = 'unverified-version'
+        with self.assertRaises(engine.RouteError):
+            engine.validate(source, legacy)

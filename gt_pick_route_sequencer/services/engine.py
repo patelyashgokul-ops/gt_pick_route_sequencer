@@ -7,7 +7,10 @@ import math
 import time
 from collections import Counter
 
-VERSION = '3.0.0'
+VERSION = '3.0.1'
+# Schema-1 historical calculations remain verifiable without recalculating or
+# rewriting their immutable snapshots. Fresh inputs use VERSION in their seal.
+SUPPORTED_VERSIONS = frozenset(('3.0.0', VERSION))
 SCHEMA = 1
 MAX_STOPS = 200
 MAX_LINES = 5000
@@ -238,7 +241,9 @@ def validate(data, result):
     edges = {e['id']: e for e in data['layout']['edges']}
     bins = {b['location_id']: b for b in data['layout']['bins']}
     expected = {l['id']: l for l in data['lines']}
-    require(result['algorithm_version'] == VERSION, 'Unsupported algorithm version.')
+    require(result['algorithm_version'] in SUPPORTED_VERSIONS, 'Unsupported algorithm version.')
+    if 'algorithm' in data:
+        require(result['algorithm_version'] == data['algorithm'], 'Input/result algorithm version mismatch.')
     for route_type in ('original', 'suggested'):
         route = result[route_type]
         stops, legs = route['stops'], route['legs']

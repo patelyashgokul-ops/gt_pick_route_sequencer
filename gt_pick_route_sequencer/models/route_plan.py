@@ -326,7 +326,9 @@ class Plan(models.Model):
         require(not self.operation_type_id or self.operation_type_id.id == self.input_snapshot['picking']['operation_id'], 'Operation snapshot mismatch.')
         require(not self.layout_id or self.layout_id.id == self.input_snapshot['layout']['id'], 'Layout snapshot mismatch.')
         require(self.layout_revision == self.input_snapshot['layout']['revision'], 'Layout revision mismatch.')
-        require(self.algorithm_version == engine.VERSION and self.fingerprint_schema_version == engine.SCHEMA, 'Version mismatch.')
+        require(self.algorithm_version in engine.SUPPORTED_VERSIONS
+                and self.algorithm_version == self.input_snapshot['algorithm'] == self.result_snapshot['algorithm_version']
+                and self.fingerprint_schema_version == engine.SCHEMA, 'Version mismatch.')
         for children in (self.stop_ids, self.line_ids, self.leg_ids, self.coverage_ids, self.exception_ids):
             require(all(c.company_id == self.company_id and c.warehouse_id == self.warehouse_id for c in children), 'Snapshot component ownership mismatch.')
         for route_type in ('original', 'suggested'):
