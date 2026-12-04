@@ -124,7 +124,7 @@
                             </label>
                             <label>Walking leg and arrival stop
                                 <select class="form-select" t-att-value="this.map[this.map.kind]"
-                                        t-on-change="(event) => this.select(this.map.kind, Number(event.target.value))">
+                                        t-on-change="this.selectFromList">
                                     <option t-foreach="this.route.stops" t-as="visit" t-key="visit.sequence"
                                             t-att-selected="visit.sequence === this.map[this.map.kind]" t-att-value="visit.sequence">
                                         <t t-esc="visit.sequence"/> · <t t-esc="visit.bin.location_name"/>

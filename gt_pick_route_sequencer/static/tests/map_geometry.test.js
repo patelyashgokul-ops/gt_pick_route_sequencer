@@ -1,5 +1,8 @@
 import { expect, test } from "@odoo/hoot";
+import { click } from "@odoo/hoot-dom";
 import { arrowPath, legPath, projectGeometry, setZoom } from "@gt_pick_route_sequencer/map_geometry";
+import { RouteMap } from "@gt_pick_route_sequencer/route_map";
+import { mountWithCleanup } from "@web/../tests/web_test_helpers";
 
 test("stored paths preserve every junction and return traversal", () => {
     const geometry = { bounds: [-10, -10, 0, 0], nodes: [
@@ -21,4 +24,23 @@ test("map zoom is bounded and retains its anchor", () => {
     expect(view.zoom).toBe(8);
     setZoom(view, 0.01);
     expect(view.zoom).toBe(0.5);
+});
+
+test("one marker exposes and selects individual visits at a shared access node", async () => {
+    const node = { id: 1, code: "SHARED", x: 0, y: 0 };
+    const bin = { location_name: "Warehouse/Stock/A", node_id: 1 };
+    await mountWithCleanup(RouteMap, {
+        props: {
+            title: "Original", kind: "original",
+            geometry: { nodes: [node], edges: [], bins: [bin], bounds: [0, 0, 0, 0], start: node, finish: node },
+            route: { stops: [{ sequence: 1, bin }, { sequence: 2, bin }], legs: [] },
+            view: { x: 0, y: 0, zoom: 1 }, selection: 1, labels: true,
+            select: (sequence) => expect.step(sequence),
+        },
+    });
+    const marker = "[data-route-marker]";
+    expect(marker).toHaveCount(1);
+    expect(marker).toHaveAttribute("aria-label", "Picking stops 1, 2");
+    await click(marker);
+    expect.verifySteps([2]);
 });

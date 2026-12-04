@@ -131,6 +131,10 @@ class MapScreen extends RouteScreen {
         this.map[kind] = sequence;
     }
 
+    selectFromList(event) {
+        this.select(this.map.kind, Number(event.target.value));
+    }
+
     get route() { return this.payload[this.map.kind]; }
     get leg() { return this.route.legs[this.map[this.map.kind] - 1]; }
     get stop() { return this.route.stops[this.map[this.map.kind] - 1]; }
