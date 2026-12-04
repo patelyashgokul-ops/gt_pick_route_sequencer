@@ -1,0 +1,13 @@
+<odoo>
+    <record id="view_layout_visualization_form" model="ir.ui.view">
+        <field name="name">route.layout.visualization.form</field>
+        <field name="model">gt.pick.route.layout</field>
+        <field name="inherit_id" ref="view_layout_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_visualize_layout" type="object" string="Visualize Layout"
+                        groups="gt_pick_route_sequencer.group_manager"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

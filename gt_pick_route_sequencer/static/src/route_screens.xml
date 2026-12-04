@@ -52,9 +52,10 @@
                     <details class="gt-card">
                         <summary>Storage Mappings</summary>
                         <p t-if="!payload.geometry.bins.length">No active storage mappings to display.</p>
+                        <t t-set="walkingNodes" t-value="nodeById"/>
                         <ul>
                             <li t-foreach="payload.geometry.bins" t-as="bin" t-key="bin_index">
-                                <t t-esc="bin.location_name"/> · <t t-esc="nodeById.get(bin.node_id).code"/>
+                                <t t-esc="bin.location_name"/> · <t t-esc="walkingNodes.get(bin.node_id).code"/>
                                 <t t-if="binCode(bin)"> · <t t-esc="binCode(bin)"/></t>
                             </li>
                         </ul>

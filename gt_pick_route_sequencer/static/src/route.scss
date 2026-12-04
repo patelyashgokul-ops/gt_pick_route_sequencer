@@ -1,0 +1,153 @@
+.gt-route-app {
+    --gt-navy: #152743;
+    --gt-outline: var(--bs-border-color, #d5ddea);
+    --gt-canvas: var(--bs-tertiary-bg, #f2f5fa);
+    --gt-panel: var(--bs-body-bg, #fff);
+    --gt-text: var(--bs-body-color, #17263d);
+    --gt-blue: #2853ba;
+    --gt-original: #a61d3a;
+    --gt-suggested: #0c694d;
+    background: var(--gt-canvas);
+    color: var(--gt-text);
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+
+    .gt-route-header {
+        background: var(--gt-navy);
+        color: #fff;
+        padding: 22px clamp(16px, 4vw, 48px);
+        > span { color: #d4e2ff; font-weight: 600; }
+        h1 { font-size: clamp(24px, 3vw, 36px); margin: 3px 0 12px; }
+    }
+
+    .gt-route-identity, .gt-tools, .gt-map-legend {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+    }
+
+    .gt-route-identity span { color: #e1e9f7; }
+    .gt-route-body { max-width: 1560px; margin: 0 auto; padding: 16px clamp(12px, 3vw, 36px) 32px; }
+    .gt-route-body > * { margin-bottom: 14px; }
+    h2 { font-size: 19px; }
+    h3 { font-size: 17px; }
+    p:last-child { margin-bottom: 0; }
+    .gt-card, .gt-route-map, .gt-review-summary {
+        background: var(--gt-panel);
+        border: 1px solid var(--gt-outline);
+        border-radius: 9px;
+        min-width: 0;
+        padding: 14px;
+        overflow-wrap: anywhere;
+    }
+    .gt-review-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .gt-tools .btn { min-height: 39px; }
+    .btn-primary {
+        --btn-bg: #2853ba;
+        --btn-border-color: #2853ba;
+        background: var(--gt-blue);
+        border-color: var(--gt-blue);
+        color: #fff;
+    }
+    .gt-tools [aria-pressed="true"] { background: var(--gt-blue); border-color: var(--gt-blue); color: #fff; }
+    .gt-checkbox { display: inline-flex; align-items: center; gap: 6px; min-height: 39px; }
+    .gt-metric-grid, .gt-map-grid { display: grid; gap: 12px; }
+    .gt-metric-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); }
+    .gt-map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gt-metric { display: flex; flex-direction: column; justify-content: space-between; }
+    .gt-metric strong { font-size: 25px; font-variant-numeric: tabular-nums; }
+    .gt-metric small { font-size: 13px; }
+    .gt-warning {
+        padding: 12px 14px;
+        border: 1px solid #cf9b3e;
+        border-radius: 8px;
+        background: #fff4d8;
+        color: #633b0e;
+        overflow-wrap: anywhere;
+    }
+    .gt-muted { color: var(--bs-secondary-color, #53647c); }
+    .gt-route-map svg {
+        display: block;
+        width: 100%;
+        aspect-ratio: 8 / 5;
+        max-height: 470px;
+        border: 1px solid #d5ddea;
+        border-radius: 6px;
+        background: #f7faff;
+        touch-action: none;
+        user-select: none;
+        cursor: grab;
+    }
+    .gt-route-map svg:active { cursor: grabbing; }
+    .gt-route-map path { fill: none; vector-effect: non-scaling-stroke; }
+    .gt-graph { stroke: #8a9bb4; stroke-width: 1.3; }
+    .gt-map-original { --gt-route-color: var(--gt-original); }
+    .gt-map-suggested { --gt-route-color: var(--gt-suggested); }
+    .gt-traversal { stroke: var(--gt-route-color); stroke-width: 3; stroke-linejoin: round; }
+    .gt-map-original .gt-traversal { stroke-dasharray: 8 5; }
+    .gt-arrows { stroke: var(--gt-route-color); stroke-width: 1.3; }
+    .gt-leg-selected { stroke: #2853ba; stroke-width: 5; opacity: 0.78; }
+    .gt-leg-arrows { stroke: #173675; stroke-width: 2; }
+    svg circle { fill: #5d708d; }
+    svg .gt-access-node { fill: #2853ba; }
+    svg .gt-disconnected { fill: #936013; }
+    svg text { font: 700 13px system-ui, sans-serif; }
+    .gt-node-label { fill: #2d405e; }
+    .gt-map-stop { cursor: pointer; }
+    .gt-map-stop rect { fill: var(--gt-route-color); stroke: #fff; stroke-width: 1.5; }
+    .gt-map-stop text, .gt-station text { fill: #fff; pointer-events: none; }
+    .gt-map-stop.gt-selected rect, .gt-map-stop:focus rect { fill: #173675; stroke: #e9a52e; stroke-width: 2.5; }
+    .gt-station rect { fill: #152743; }
+    .gt-map-legend { margin-top: 9px; font-size: 13px; }
+    .gt-original-key { border-bottom: 2px dashed var(--gt-original); }
+    .gt-suggested-key { border-bottom: 2px solid var(--gt-suggested); }
+    .gt-path { overflow-wrap: anywhere; }
+    .gt-path span { display: block; }
+    .gt-stop-details {
+        padding: 10px;
+        overflow-wrap: anywhere;
+        ul { margin: 8px 0 0; padding-inline-start: 20px; }
+        li + li { margin-top: 8px; }
+    }
+    .gt-table-wrap { overflow: auto; max-height: 450px; }
+    .gt-coverage summary, details summary { cursor: pointer; font-weight: 700; }
+    .gt-picker { max-width: 1050px; }
+    .gt-picking-stops { padding: 0; list-style: none; }
+    .gt-picking-stops li + li { margin-top: 6px; }
+    .gt-picking-stops > li {
+        background: var(--gt-panel);
+        border: 1px solid var(--gt-outline);
+        border-radius: 8px;
+    }
+    .gt-stop-toggle {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        min-height: 44px;
+        padding: 8px 12px;
+        width: 100%;
+        text-align: start;
+        overflow-wrap: anywhere;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--gt-text);
+    }
+    .gt-stop-toggle[aria-expanded="true"] { background: var(--gt-navy); color: #fff; }
+    :is(button, select, input, summary):focus-visible { outline: 2px solid #426cdb; outline-offset: 2px; }
+    .gt-empty { padding: 24px; text-align: center; }
+
+    @media (max-width: 850px) {
+        .gt-map-grid { grid-template-columns: minmax(0, 1fr); }
+        .gt-tools { gap: 6px 8px; }
+    }
+}
