@@ -111,6 +111,7 @@
     .gt-suggested-key { border-bottom: 2px solid var(--gt-suggested); }
     .gt-path { overflow-wrap: anywhere; }
     .gt-path span { display: block; }
+    .gt-bin-identifiers { display: flex; flex-wrap: wrap; gap: 4px 12px; }
     .gt-stop-details {
         padding: 10px;
         overflow-wrap: anywhere;

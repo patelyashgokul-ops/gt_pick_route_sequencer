@@ -144,11 +144,13 @@ class MapScreen extends RouteScreen {
 
 class LayoutPreview extends MapScreen {
     static template = PREFIX + "LayoutPreview";
+    get title() { return _t("Warehouse Layout Preview"); }
     retrieve() { return this.data.layout(); }
 }
 
 class RouteComparison extends MapScreen {
     static template = PREFIX + "RouteComparison";
+    get title() { return _t("Route Comparison"); }
     retrieve() {
         return this.props.action.tag === PREFIX + "route_reference" ? this.data.reference() : this.data.comparison();
     }
@@ -168,6 +170,7 @@ class RouteComparison extends MapScreen {
 
 class PickerWorkstation extends RouteScreen {
     static template = PREFIX + "PickerWorkstation";
+    get title() { return _t("Picker Workstation"); }
 
     setup() {
         super.setup();

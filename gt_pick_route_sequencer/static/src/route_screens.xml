@@ -37,7 +37,7 @@
 
     <t t-name="gt_pick_route_sequencer.LayoutPreview">
         <main class="gt-route-app">
-            <t t-call="gt_pick_route_sequencer.Header"><t t-set="title" t-value.translate="Warehouse Layout Preview"/></t>
+            <t t-call="gt_pick_route_sequencer.Header"/>
             <div class="gt-route-body">
                 <t t-call="gt_pick_route_sequencer.LoadState"/>
                 <t t-if="payload">
@@ -67,7 +67,7 @@
 
     <t t-name="gt_pick_route_sequencer.RouteComparison">
         <main class="gt-route-app">
-            <t t-call="gt_pick_route_sequencer.Header"><t t-set="title" t-value.translate="Route Comparison"/></t>
+            <t t-call="gt_pick_route_sequencer.Header"/>
             <div class="gt-route-body">
                 <t t-call="gt_pick_route_sequencer.LoadState"/>
                 <div t-if="payload?.mode === 'blocked'" class="gt-warning">
@@ -180,7 +180,12 @@
     <t t-name="gt_pick_route_sequencer.StopDetails">
         <div class="gt-stop-details">
             <strong>Stop <t t-esc="stop.sequence"/> · <t t-esc="stop.bin.location_name"/></strong>
-            <div t-if="binCode(stop.bin)" t-esc="binCode(stop.bin)"/>
+            <div class="gt-bin-identifiers" t-if="binCode(stop.bin)">
+                <span t-if="stop.bin.aisle_code">Aisle <t t-esc="stop.bin.aisle_code"/></span>
+                <span t-if="stop.bin.rack_code">Rack <t t-esc="stop.bin.rack_code"/></span>
+                <span t-if="stop.bin.shelf_code">Shelf <t t-esc="stop.bin.shelf_code"/></span>
+                <span t-if="stop.bin.bin_code">Bin <t t-esc="stop.bin.bin_code"/></span>
+            </div>
             <div>Arrival <t t-esc="format(stop.arrivalM, 3)"/> m · Cumulative <t t-esc="format(stop.cumulativeM, 3)"/> m</div>
             <ul>
                 <li t-foreach="stop.lines" t-as="line" t-key="line.position">
@@ -197,7 +202,7 @@
 
     <t t-name="gt_pick_route_sequencer.PickerWorkstation">
         <main class="gt-route-app">
-            <t t-call="gt_pick_route_sequencer.Header"><t t-set="title" t-value.translate="Picker Workstation"/></t>
+            <t t-call="gt_pick_route_sequencer.Header"/>
             <div class="gt-route-body gt-picker">
                 <t t-call="gt_pick_route_sequencer.LoadState"/>
                 <p t-if="reader.lastCheck" class="gt-muted">Last successful freshness check <t t-esc="reader.lastCheck"/> UTC</p>
