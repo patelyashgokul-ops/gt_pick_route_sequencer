@@ -512,7 +512,9 @@ class Leg(models.Model):
     def _projection(self, leg):
         return {'sequence': leg['sequence'], 'source_node_snapshot': leg['nodes'][0]['code'],
                 'destination_node_snapshot': leg['nodes'][-1]['code'], 'ordered_node_path': leg['nodes'],
-                'ordered_edge_path': leg['edges'], 'distance_m': leg['mm'] / 1000,
+                # Odoo Json normalizes an empty top-level list to False.
+                # The canonical nested snapshot still retains the empty edge path.
+                'ordered_edge_path': leg['edges'] or False, 'distance_m': leg['mm'] / 1000,
                 'cumulative_distance_m': leg['cumulative_mm'] / 1000, 'snapshot': leg}
 
 

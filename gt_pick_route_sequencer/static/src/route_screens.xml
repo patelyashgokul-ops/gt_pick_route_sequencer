@@ -2,37 +2,37 @@
     <t t-name="gt_pick_route_sequencer.Header">
         <header class="gt-route-header">
             <span>Pick Route Sequencer</span>
-            <h1 t-esc="title"/>
-            <div t-if="payload?.identity" class="gt-route-identity">
-                <strong t-esc="payload.identity.reference"/>
-                <span t-esc="payload.identity.warehouse"/><span t-esc="payload.identity.company"/>
-                <span t-if="payload.identity.revision">Route revision <t t-esc="payload.identity.revision"/></span>
-                <span>Layout revision <t t-esc="payload.identity.layoutRevision"/></span>
-                <span t-esc="lifecycleLabel"/>
+            <h1 t-esc="this.title"/>
+            <div t-if="this.payload?.identity" class="gt-route-identity">
+                <strong t-esc="this.payload.identity.reference"/>
+                <span t-esc="this.payload.identity.warehouse"/><span t-esc="this.payload.identity.company"/>
+                <span t-if="this.payload.identity.revision">Route revision <t t-esc="this.payload.identity.revision"/></span>
+                <span>Layout revision <t t-esc="this.payload.identity.layoutRevision"/></span>
+                <span t-esc="this.lifecycleLabel"/>
             </div>
         </header>
     </t>
 
     <t t-name="gt_pick_route_sequencer.LoadState">
-        <p t-if="state.loading and !payload" class="gt-card" role="status">Retrieving authorized route information…</p>
-        <div t-elif="state.error" class="gt-warning" role="alert">
-            <p t-esc="state.error"/>
-            <button class="btn btn-outline-primary" t-on-click="load">Retry</button>
+        <p t-if="this.state.loading and !this.payload" class="gt-card" role="status">Retrieving authorized route information…</p>
+        <div t-elif="this.state.error" class="gt-warning" role="alert">
+            <p t-esc="this.state.error"/>
+            <button class="btn btn-outline-primary" t-on-click="this.load">Retry</button>
         </div>
     </t>
 
     <t t-name="gt_pick_route_sequencer.MapTools">
         <div class="gt-tools" role="group" aria-label="Map controls">
-            <button type="button" class="btn btn-outline-primary" t-on-click="zoomIn" t-att-disabled="view.zoom >= 8">Zoom In</button>
-            <button type="button" class="btn btn-outline-primary" t-on-click="zoomOut" t-att-disabled="view.zoom &lt;= 0.5">Zoom Out</button>
-            <button type="button" class="btn btn-outline-primary" t-on-click="fit">Fit to Layout</button>
-            <button type="button" class="btn btn-outline-primary" t-on-click="reset">Reset View</button>
+            <button type="button" class="btn btn-outline-primary" t-on-click="this.zoomIn" t-att-disabled="this.view.zoom >= 8">Zoom In</button>
+            <button type="button" class="btn btn-outline-primary" t-on-click="this.zoomOut" t-att-disabled="this.view.zoom &lt;= 0.5">Zoom Out</button>
+            <button type="button" class="btn btn-outline-primary" t-on-click="this.fit">Fit to Layout</button>
+            <button type="button" class="btn btn-outline-primary" t-on-click="this.reset">Reset View</button>
             <button type="button" class="btn btn-outline-secondary" aria-label="Pan left" t-on-click="() => this.pan(-1, 0)">←</button>
             <button type="button" class="btn btn-outline-secondary" aria-label="Pan right" t-on-click="() => this.pan(1, 0)">→</button>
             <button type="button" class="btn btn-outline-secondary" aria-label="Pan up" t-on-click="() => this.pan(0, -1)">↑</button>
             <button type="button" class="btn btn-outline-secondary" aria-label="Pan down" t-on-click="() => this.pan(0, 1)">↓</button>
             <label class="gt-checkbox">
-                <input type="checkbox" t-att-checked="map.labels" t-on-change="(event) => this.map.labels = event.target.checked"/> Location labels
+                <input type="checkbox" t-att-checked="this.map.labels" t-on-change="(event) => this.map.labels = event.target.checked"/> Location labels
             </label>
         </div>
     </t>
@@ -42,23 +42,23 @@
             <t t-call="gt_pick_route_sequencer.Header"/>
             <div class="gt-route-body">
                 <t t-call="gt_pick_route_sequencer.LoadState"/>
-                <t t-if="payload">
-                    <section t-if="payload.warnings.length" class="gt-warning">
+                <t t-if="this.payload">
+                    <section t-if="this.payload.warnings.length" class="gt-warning">
                         <h2>Layout findings</h2>
-                        <ul><li t-foreach="payload.warnings" t-as="warning" t-key="warning_index" t-esc="warning"/></ul>
+                        <ul><li t-foreach="this.payload.warnings" t-as="warning" t-key="warning_index" t-esc="warning"/></ul>
                     </section>
                     <t t-call="gt_pick_route_sequencer.MapTools"/>
-                    <RouteMap title.translate="Configured Walking Geometry" kind="'layout'" geometry="payload.geometry"
-                              view="view" labels="map.labels"/>
+                    <RouteMap title.translate="Configured Walking Geometry" kind="'layout'" geometry="this.payload.geometry"
+                              view="this.view" labels="this.map.labels"/>
                     <p class="gt-muted">This schematic shows configured walking paths in metres.</p>
                     <details class="gt-card">
                         <summary>Storage Mappings</summary>
-                        <p t-if="!payload.geometry.bins.length">No active storage mappings to display.</p>
-                        <t t-set="walkingNodes" t-value="nodeById"/>
+                        <p t-if="!this.payload.geometry.bins.length">No active storage mappings to display.</p>
+                        <t t-set="walkingNodes" t-value="this.nodeById"/>
                         <ul>
-                            <li t-foreach="payload.geometry.bins" t-as="bin" t-key="bin_index">
+                            <li t-foreach="this.payload.geometry.bins" t-as="bin" t-key="bin_index">
                                 <t t-esc="bin.location_name"/> · <t t-esc="walkingNodes.get(bin.node_id).code"/>
-                                <t t-if="binCode(bin)"> · <t t-esc="binCode(bin)"/></t>
+                                <t t-if="this.binCode(bin)"> · <t t-esc="this.binCode(bin)"/></t>
                             </li>
                         </ul>
                     </details>
@@ -72,82 +72,82 @@
             <t t-call="gt_pick_route_sequencer.Header"/>
             <div class="gt-route-body">
                 <t t-call="gt_pick_route_sequencer.LoadState"/>
-                <div t-if="payload?.mode === 'blocked'" class="gt-warning">
+                <div t-if="this.payload?.mode === 'blocked'" class="gt-warning">
                     <h2>Blocked route</h2><p>Resolve the configuration exceptions before generating another route.</p>
                     <t t-call="gt_pick_route_sequencer.Exceptions"/>
                 </div>
-                <t t-elif="payload">
-                    <div t-if="payload.mode === 'historical'" class="gt-warning">
+                <t t-elif="this.payload">
+                    <div t-if="this.payload.mode === 'historical'" class="gt-warning">
                         <strong>Historical Route — Reference Only</strong>
                         <div>Use standard Odoo picking for inventory execution.</div>
                     </div>
                     <section class="gt-review-summary" aria-label="Route status and actions">
                         <div>
-                            <strong t-esc="freshnessLabel"/>
-                            <p t-if="payload.freshness.status === 'stale'" t-esc="payload.freshness.messages.join(' ')"/>
-                            <div>Generated <t t-esc="payload.identity.generated"/> UTC</div>
-                            <div t-if="payload.identity.published">Applied <t t-esc="payload.identity.published"/> UTC</div>
+                            <strong t-esc="this.freshnessLabel"/>
+                            <p t-if="this.payload.freshness.status === 'stale'" t-esc="this.payload.freshness.messages.join(' ')"/>
+                            <div>Generated <t t-esc="this.payload.identity.generated"/> UTC</div>
+                            <div t-if="this.payload.identity.published">Applied <t t-esc="this.payload.identity.published"/> UTC</div>
                         </div>
                         <div class="gt-tools">
-                            <button t-if="payload.actions.apply" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="() => this.run('apply')">Apply Picking Route</button>
-                            <button t-if="payload.actions.current" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="() => this.run('workstation')">Open Picker Workstation</button>
-                            <button t-if="payload.actions.historical" class="btn btn-outline-primary" t-att-disabled="state.busy" t-on-click="() => this.run('printHistorical')">Print Historical Reference</button>
+                            <button t-if="this.payload.actions.apply" class="btn btn-primary" t-att-disabled="this.state.busy" t-on-click="() => this.run('apply')">Apply Picking Route</button>
+                            <button t-if="this.payload.actions.current" class="btn btn-primary" t-att-disabled="this.state.busy" t-on-click="() => this.run('workstation')">Open Picker Workstation</button>
+                            <button t-if="this.payload.actions.historical" class="btn btn-outline-primary" t-att-disabled="this.state.busy" t-on-click="() => this.run('printHistorical')">Print Historical Reference</button>
                         </div>
                     </section>
                     <section class="gt-metric-grid" aria-label="Walking metrics">
-                        <div class="gt-card gt-metric" t-foreach="metricCards" t-as="card" t-key="card_index">
-                            <span t-esc="card[0]"/><strong><t t-esc="format(card[1])"/> <small t-esc="card[2]"/></strong>
+                        <div class="gt-card gt-metric" t-foreach="this.metricCards" t-as="card" t-key="card_index">
+                            <span t-esc="card[0]"/><strong><t t-esc="this.format(card[1])"/> <small t-esc="card[2]"/></strong>
                         </div>
                     </section>
                     <div class="gt-tools" role="group" aria-label="Route map display">
-                        <button class="btn btn-outline-primary" t-att-aria-pressed="map.mode === 'original' ? 'true' : 'false'" t-on-click="() => this.switchMode('original')">Original Route</button>
-                        <button class="btn btn-outline-primary" t-att-aria-pressed="map.mode === 'suggested' ? 'true' : 'false'" t-on-click="() => this.switchMode('suggested')">Suggested Route</button>
-                        <button class="btn btn-outline-primary" t-att-aria-pressed="map.mode === 'both' ? 'true' : 'false'" t-on-click="() => this.switchMode('both')">Side by Side</button>
+                        <button class="btn btn-outline-primary" t-att-aria-pressed="this.map.mode === 'original' ? 'true' : 'false'" t-on-click="() => this.switchMode('original')">Original Route</button>
+                        <button class="btn btn-outline-primary" t-att-aria-pressed="this.map.mode === 'suggested' ? 'true' : 'false'" t-on-click="() => this.switchMode('suggested')">Suggested Route</button>
+                        <button class="btn btn-outline-primary" t-att-aria-pressed="this.map.mode === 'both' ? 'true' : 'false'" t-on-click="() => this.switchMode('both')">Side by Side</button>
                     </div>
                     <t t-call="gt_pick_route_sequencer.MapTools"/>
-                    <div t-att-class="{'gt-map-grid': map.mode === 'both'}">
-                        <RouteMap t-if="map.mode !== 'suggested'" title.translate="Original Route" kind="'original'"
-                                  route="payload.original" geometry="payload.geometry" view="view" labels="map.labels"
-                                  selection="map.original" select="(sequence) => this.select('original', sequence)"/>
-                        <RouteMap t-if="map.mode !== 'original'" title.translate="Suggested Route" kind="'suggested'"
-                                  route="payload.suggested" geometry="payload.geometry" view="view" labels="map.labels"
-                                  selection="map.suggested" select="(sequence) => this.select('suggested', sequence)"/>
+                    <div t-att-class="{'gt-map-grid': this.map.mode === 'both'}">
+                        <RouteMap t-if="this.map.mode !== 'suggested'" title.translate="Original Route" kind="'original'"
+                                  route="this.payload.original" geometry="this.payload.geometry" view="this.view" labels="this.map.labels"
+                                  selection="this.map.original" select="(sequence) => this.select('original', sequence)"/>
+                        <RouteMap t-if="this.map.mode !== 'original'" title.translate="Suggested Route" kind="'suggested'"
+                                  route="this.payload.suggested" geometry="this.payload.geometry" view="this.view" labels="this.map.labels"
+                                  selection="this.map.suggested" select="(sequence) => this.select('suggested', sequence)"/>
                     </div>
                     <section class="gt-card">
                         <h2>Picking Sequence</h2>
                         <div class="gt-tools">
-                            <label t-if="map.mode === 'both'">Sequence
+                            <label t-if="this.map.mode === 'both'">Sequence
                                 <select class="form-select" t-on-change="(event) => this.map.kind = event.target.value">
-                                    <option value="original" t-att-selected="map.kind === 'original'">Original</option>
-                                    <option value="suggested" t-att-selected="map.kind === 'suggested'">Suggested</option>
+                                    <option value="original" t-att-selected="this.map.kind === 'original'">Original</option>
+                                    <option value="suggested" t-att-selected="this.map.kind === 'suggested'">Suggested</option>
                                 </select>
                             </label>
                             <label>Walking leg and arrival stop
-                                <select class="form-select" t-att-value="map[map.kind]"
+                                <select class="form-select" t-att-value="this.map[this.map.kind]"
                                         t-on-change="(event) => this.select(this.map.kind, Number(event.target.value))">
-                                    <option t-foreach="route.stops" t-as="visit" t-key="visit.sequence"
-                                            t-att-selected="visit.sequence === map[map.kind]" t-att-value="visit.sequence">
+                                    <option t-foreach="this.route.stops" t-as="visit" t-key="visit.sequence"
+                                            t-att-selected="visit.sequence === this.map[this.map.kind]" t-att-value="visit.sequence">
                                         <t t-esc="visit.sequence"/> · <t t-esc="visit.bin.location_name"/>
                                     </option>
-                                    <option t-att-selected="route.legs.length === map[map.kind]" t-att-value="route.legs.length">Finish station</option>
+                                    <option t-att-selected="this.route.legs.length === this.map[this.map.kind]" t-att-value="this.route.legs.length">Finish station</option>
                                 </select>
                             </label>
                         </div>
-                        <p t-if="leg" class="gt-path">
-                            Leg <t t-esc="leg.sequence"/> · <t t-esc="format(leg.distanceM, 3)"/> m ·
-                            <t t-esc="format(leg.cumulativeM, 3)"/> m cumulative
-                            <span t-esc="pathLabel"/>
+                        <p t-if="this.leg" class="gt-path">
+                            Leg <t t-esc="this.leg.sequence"/> · <t t-esc="this.format(this.leg.distanceM, 3)"/> m ·
+                            <t t-esc="this.format(this.leg.cumulativeM, 3)"/> m cumulative
+                            <span t-esc="this.pathLabel"/>
                         </p>
-                        <t t-if="stop" t-call="gt_pick_route_sequencer.StopDetails"/>
+                        <t t-if="this.stop" t-call="gt_pick_route_sequencer.StopDetails" stop="this.stop"/>
                     </section>
                     <t t-call="gt_pick_route_sequencer.Coverage"/>
                     <section class="gt-card">
                         <h2>Optimization</h2>
-                        <p><t t-esc="payload.selectionReason"/> · <t t-esc="payload.budget.evaluations"/> / <t t-esc="payload.budget.limit"/> comparisons.
-                           <t t-if="payload.budget.exhausted">Comparison limit reached.</t></p>
-                        <p>Suggested walking time <t t-esc="format(payload.metrics.suggestedSeconds)"/> s ·
-                           Original stops <t t-esc="payload.metrics.originalStops"/> · Suggested stops <t t-esc="payload.metrics.suggestedStops"/> ·
-                           Reserved lines <t t-esc="payload.metrics.eligibleLines"/></p>
+                        <p><t t-esc="this.payload.selectionReason"/> · <t t-esc="this.payload.budget.evaluations"/> / <t t-esc="this.payload.budget.limit"/> comparisons.
+                           <t t-if="this.payload.budget.exhausted">Comparison limit reached.</t></p>
+                        <p>Suggested walking time <t t-esc="this.format(this.payload.metrics.suggestedSeconds)"/> s ·
+                           Original stops <t t-esc="this.payload.metrics.originalStops"/> · Suggested stops <t t-esc="this.payload.metrics.suggestedStops"/> ·
+                           Reserved lines <t t-esc="this.payload.metrics.eligibleLines"/></p>
                         <t t-call="gt_pick_route_sequencer.Exceptions"/>
                     </section>
                 </t>
@@ -156,8 +156,8 @@
     </t>
 
     <t t-name="gt_pick_route_sequencer.Exceptions">
-        <ul t-if="payload.exceptions.length">
-            <li t-foreach="payload.exceptions" t-as="issue" t-key="issue_index">
+        <ul t-if="this.payload.exceptions.length">
+            <li t-foreach="this.payload.exceptions" t-as="issue" t-key="issue_index">
                 <strong t-esc="issue.code"/> · <t t-esc="issue.message"/> <t t-esc="issue.guidance"/>
             </li>
         </ul>
@@ -166,12 +166,12 @@
     <t t-name="gt_pick_route_sequencer.Coverage">
         <details class="gt-card gt-coverage">
             <summary>Reservation Coverage</summary>
-            <p t-if="partial" class="gt-warning">Partial reservation. Instructions cover reserved quantities only.</p>
+            <p t-if="this.partial" class="gt-warning">Partial reservation. Instructions cover reserved quantities only.</p>
             <p t-else="">All assessed demand was reserved in this snapshot.</p>
             <div class="gt-table-wrap">
                 <table class="table">
                     <thead><tr><th>Product</th><th>Demand</th><th>Reserved</th><th>Unreserved</th><th>Unit</th></tr></thead>
-                    <tbody><tr t-foreach="payload.coverage" t-as="row" t-key="row_index">
+                    <tbody><tr t-foreach="this.payload.coverage" t-as="row" t-key="row_index">
                         <td t-esc="row.product_name"/><td t-esc="row.demand"/><td t-esc="row.reserved"/>
                         <td t-esc="row.remaining"/><td t-esc="row.uom_name"/>
                     </tr></tbody>
@@ -183,13 +183,13 @@
     <t t-name="gt_pick_route_sequencer.StopDetails">
         <div class="gt-stop-details">
             <strong>Stop <t t-esc="stop.sequence"/> · <t t-esc="stop.bin.location_name"/></strong>
-            <div class="gt-bin-identifiers" t-if="binCode(stop.bin)">
+            <div class="gt-bin-identifiers" t-if="this.binCode(stop.bin)">
                 <span t-if="stop.bin.aisle_code">Aisle <t t-esc="stop.bin.aisle_code"/></span>
                 <span t-if="stop.bin.rack_code">Rack <t t-esc="stop.bin.rack_code"/></span>
                 <span t-if="stop.bin.shelf_code">Shelf <t t-esc="stop.bin.shelf_code"/></span>
                 <span t-if="stop.bin.bin_code">Bin <t t-esc="stop.bin.bin_code"/></span>
             </div>
-            <div>Arrival <t t-esc="format(stop.arrivalM, 3)"/> m · Cumulative <t t-esc="format(stop.cumulativeM, 3)"/> m</div>
+            <div>Arrival <t t-esc="this.format(stop.arrivalM, 3)"/> m · Cumulative <t t-esc="this.format(stop.cumulativeM, 3)"/> m</div>
             <ul>
                 <li t-foreach="stop.lines" t-as="line" t-key="line.position">
                     <div><strong t-esc="line.product_name"/> · <t t-esc="line.quantity"/> <t t-esc="line.uom_name"/></div>
@@ -208,46 +208,46 @@
             <t t-call="gt_pick_route_sequencer.Header"/>
             <div class="gt-route-body gt-picker">
                 <t t-call="gt_pick_route_sequencer.LoadState"/>
-                <p t-if="reader.lastCheck" class="gt-muted">Last successful freshness check <t t-esc="reader.lastCheck"/> UTC</p>
-                <div t-if="payload?.mode === 'unavailable'" class="gt-warning" role="alert">
+                <p t-if="this.reader.lastCheck" class="gt-muted">Last successful freshness check <t t-esc="this.reader.lastCheck"/> UTC</p>
+                <div t-if="this.payload?.mode === 'unavailable'" class="gt-warning" role="alert">
                     <h2>Current instructions unavailable</h2>
-                    <p t-esc="payload.message"/><p>Use the standard picking for inventory execution.</p>
+                    <p t-esc="this.payload.message"/><p>Use the standard picking for inventory execution.</p>
                 </div>
-                <div t-if="payload or reader.recovery" class="gt-tools">
-                    <button class="btn btn-outline-primary" t-att-disabled="state.loading" t-on-click="load">Refresh Freshness</button>
-                    <button t-if="reader.recovery?.picking" class="btn btn-outline-primary" t-on-click="openPicking">Open Standard Picking</button>
-                    <button t-if="payload?.mode === 'current'" class="btn btn-primary" t-att-disabled="state.loading or state.busy" t-on-click="print">Print Optimized Pick List</button>
-                    <button t-elif="reader.recovery?.historical" class="btn btn-outline-primary" t-att-disabled="state.busy" t-on-click="() => this.run('historical')">Review Historical Route</button>
+                <div t-if="this.payload or this.reader.recovery" class="gt-tools">
+                    <button class="btn btn-outline-primary" t-att-disabled="this.state.loading" t-on-click="this.load">Refresh Freshness</button>
+                    <button t-if="this.reader.recovery?.picking" class="btn btn-outline-primary" t-on-click="this.openPicking">Open Standard Picking</button>
+                    <button t-if="this.payload?.mode === 'current'" class="btn btn-primary" t-att-disabled="this.state.loading or this.state.busy" t-on-click="this.print">Print Optimized Pick List</button>
+                    <button t-elif="this.reader.recovery?.historical" class="btn btn-outline-primary" t-att-disabled="this.state.busy" t-on-click="() => this.run('historical')">Review Historical Route</button>
                 </div>
-                <t t-if="payload?.mode === 'current'">
-                    <p t-if="state.loading" role="status">Rechecking current route validity…</p>
-                    <p t-if="partial" class="gt-warning">Partial reservation. Unreserved demand is excluded.</p>
+                <t t-if="this.payload?.mode === 'current'">
+                    <p t-if="this.state.loading" role="status">Rechecking current route validity…</p>
+                    <p t-if="this.partial" class="gt-warning">Partial reservation. Unreserved demand is excluded.</p>
                     <div class="gt-card">
-                        <strong>Start · <t t-esc="payload.stations.start"/></strong>
-                        <div><t t-esc="format(payload.metrics.suggestedM, 3)"/> m estimated walking distance</div>
+                        <strong>Start · <t t-esc="this.payload.stations.start"/></strong>
+                        <div><t t-esc="this.format(this.payload.metrics.suggestedM, 3)"/> m estimated walking distance</div>
                         <p>Planning instructions. Record physical picking in the standard Odoo picking.</p>
                     </div>
                     <div class="gt-tools">
-                        <button class="btn btn-outline-primary" t-att-disabled="reader.index === 0" t-on-click="() => this.jump(this.reader.index - 1)">Previous Stop</button>
-                        <button class="btn btn-outline-primary" t-att-disabled="reader.index >= payload.suggested.stops.length - 1" t-on-click="() => this.jump(this.reader.index + 1)">Next Stop</button>
+                        <button class="btn btn-outline-primary" t-att-disabled="this.reader.index === 0" t-on-click="() => this.jump(this.reader.index - 1)">Previous Stop</button>
+                        <button class="btn btn-outline-primary" t-att-disabled="this.reader.index >= this.payload.suggested.stops.length - 1" t-on-click="() => this.jump(this.reader.index + 1)">Next Stop</button>
                         <label>Find a stop
-                            <input type="search" class="form-control" t-att-value="reader.query"
+                            <input type="search" class="form-control" t-att-value="this.reader.query"
                                    t-on-input="(event) => this.reader.query = event.target.value" placeholder="Stop, location, or product"/>
                         </label>
                     </div>
-                    <p t-if="!visibleStops.length" role="status">No stops match this search.</p>
+                    <p t-if="!this.visibleStops.length" role="status">No stops match this search.</p>
                     <ol class="gt-picking-stops">
-                        <li t-foreach="visibleStops" t-as="stop" t-key="stop.sequence" t-att-value="stop.sequence">
+                        <li t-foreach="this.visibleStops" t-as="stop" t-key="stop.sequence" t-att-value="stop.sequence">
                             <button type="button" class="gt-stop-toggle"
-                                    t-att-id="'gt-picker-' + recordId + '-' + stop.sequence"
-                                    t-att-aria-expanded="reader.index === stop.sequence - 1 and reader.expanded ? 'true' : 'false'"
+                                    t-att-id="'gt-picker-' + this.recordId + '-' + stop.sequence"
+                                    t-att-aria-expanded="this.reader.index === stop.sequence - 1 and this.reader.expanded ? 'true' : 'false'"
                                     t-on-click="() => this.toggle(stop.sequence - 1)">
                                 <strong>Stop <t t-esc="stop.sequence"/></strong><span t-esc="stop.bin.location_name"/>
                             </button>
-                            <t t-if="reader.index === stop.sequence - 1 and reader.expanded" t-call="gt_pick_route_sequencer.StopDetails"/>
+                            <t t-if="this.reader.index === stop.sequence - 1 and this.reader.expanded" t-call="gt_pick_route_sequencer.StopDetails"/>
                         </li>
                     </ol>
-                    <div class="gt-card"><strong>Finish · <t t-esc="payload.stations.finish"/></strong></div>
+                    <div class="gt-card"><strong>Finish · <t t-esc="this.payload.stations.finish"/></strong></div>
                     <t t-call="gt_pick_route_sequencer.Coverage"/>
                 </t>
             </div>
