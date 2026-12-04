@@ -62,8 +62,14 @@ class TestRoutePresentation(RouteCase):
         current = reader.get_picker_instructions()
         self.assertEqual(current['mode'], 'current')
         locations = [stop['bin']['location_name'].split('/')[-1] for stop in current['suggested']['stops']]
-        self.assertEqual(locations, ['A', 'B', 'C'])
-        self.assertEqual(current['suggested']['stops'][0]['lines'][0]['quantity'], 0.5)
+        # The destination package changes Odoo's detailed-operation ordering to
+        # C/B/A. Both directions now cost 40 m with three visits, so the original
+        # Phase 2 selection policy requires retaining that actual baseline.
+        self.assertEqual(locations, ['C', 'B', 'A'])
+        self.assertEqual(current['suggested'], current['original'])
+        self.assertEqual((current['metrics']['originalM'], current['metrics']['suggestedM']), (40, 40))
+        self.assertEqual(plan.result_snapshot['selection_reason'], 'already_efficient')
+        self.assertEqual(current['suggested']['stops'][-1]['lines'][0]['quantity'], 0.5)
         self.assertTrue(any(row['partial'] for row in current['coverage']))
         self.assertNotIn('geometry', current)
         self.assertNotIn('write_date', current['suggested']['stops'][0]['lines'][0])
