@@ -14,3 +14,15 @@ rule_edge_company,Route edge allowed companies,gt.pick.route.edge,,crud,"[('comp
 access_bin_user,Route bin user,gt.pick.route.bin,group_user,r,
 access_bin_manager,Route bin manager,gt.pick.route.bin,group_manager,crud,
 rule_bin_company,Route bin allowed companies,gt.pick.route.bin,,crud,"[('company_id','in',company_ids)]"
+access_plan_user,Route plan reader,gt.pick.route.plan,group_user,r,
+rule_plan_company,Route plan allowed companies,gt.pick.route.plan,,crud,"[('company_id','in',company_ids)]"
+access_stop_user,Route stop reader,gt.pick.route.stop,group_user,r,
+rule_stop_company,Route stop allowed companies,gt.pick.route.stop,,crud,"[('company_id','in',company_ids)]"
+access_line_user,Route line reader,gt.pick.route.line,group_user,r,
+rule_line_company,Route line allowed companies,gt.pick.route.line,,crud,"[('company_id','in',company_ids)]"
+access_leg_user,Route leg reader,gt.pick.route.leg,group_user,r,
+rule_leg_company,Route leg allowed companies,gt.pick.route.leg,,crud,"[('company_id','in',company_ids)]"
+access_exception_user,Route exception reader,gt.pick.route.exception,group_user,r,
+rule_exception_company,Route exception allowed companies,gt.pick.route.exception,,crud,"[('company_id','in',company_ids)]"
+access_coverage_user,Route coverage reader,gt.pick.route.coverage,group_user,r,
+rule_coverage_company,Route coverage allowed companies,gt.pick.route.coverage,,crud,"[('company_id','in',company_ids)]"

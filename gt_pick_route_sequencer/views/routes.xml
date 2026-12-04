@@ -1,0 +1,109 @@
+<odoo>
+  <record id="view_route_plan_list" model="ir.ui.view">
+    <field name="name">gt.pick.route.plan.list</field><field name="model">gt.pick.route.plan</field>
+    <field name="arch" type="xml"><list create="0" edit="0" delete="0" decoration-muted="state in ('archived','superseded')">
+      <field name="reference"/><field name="revision"/><field name="picking_reference_snapshot"/>
+      <field name="warehouse_id"/><field name="company_id" groups="base.group_multi_company"/>
+      <field name="layout_revision"/><field name="state"/><field name="original_distance_m"/>
+      <field name="suggested_distance_m"/><field name="distance_saved_m"/><field name="generated_at"/><field name="generated_by"/>
+    </list></field>
+  </record>
+  <record id="view_route_plan_search" model="ir.ui.view">
+    <field name="name">gt.pick.route.plan.search</field><field name="model">gt.pick.route.plan</field>
+    <field name="arch" type="xml"><search>
+      <field name="reference"/><field name="picking_id"/><field name="warehouse_id"/><field name="company_id"/>
+      <field name="generated_by"/><field name="applied_by"/>
+      <filter name="draft" string="Draft" domain="[('state','=','draft')]"/>
+      <filter name="applied" string="Applied" domain="[('state','=','applied')]"/>
+      <filter name="blocked" string="Blocked" domain="[('state','=','blocked')]"/>
+      <filter name="superseded" string="Superseded" domain="[('state','=','superseded')]"/>
+      <filter name="archived" string="Archived" domain="[('state','=','archived')]"/>
+      <filter name="generated_date" string="Generated Date" date="generated_at"/>
+      <filter name="warehouse" string="Warehouse" context="{'group_by':'warehouse_id'}"/>
+      <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+    </search></field>
+  </record>
+  <record id="view_route_plan_form" model="ir.ui.view">
+    <field name="name">gt.pick.route.plan.form</field><field name="model">gt.pick.route.plan</field>
+    <field name="arch" type="xml"><form create="0" edit="0" delete="0">
+      <header>
+        <button name="action_apply_route" type="object" string="Apply Picking Route" class="oe_highlight" groups="gt_pick_route_sequencer.group_manager" invisible="state not in ('draft','applied')"/>
+        <button name="action_current_instructions" type="object" string="Check Current Instructions" invisible="state != 'applied'"/>
+        <button name="action_archive_route" type="object" string="Archive Revision" groups="gt_pick_route_sequencer.group_manager" invisible="state == 'archived'"/>
+        <field name="state" widget="statusbar"/>
+      </header>
+      <sheet>
+        <div class="alert alert-info">Stored calculation snapshot. Historical distances are estimates. Current picking instructions require an applied revision and a fresh source check.</div>
+        <div class="alert alert-warning" invisible="freshness_status == 'fresh'"><field name="freshness_message" nolabel="1"/></div>
+        <group><group><field name="reference"/><field name="picking_id"/><field name="picking_reference_snapshot"/>
+          <field name="warehouse_id"/><field name="company_id"/><field name="layout_revision"/>
+        </group><group><field name="freshness_status"/><field name="eligible_line_count"/>
+          <field name="original_stop_count"/><field name="suggested_stop_count"/><field name="unique_location_count"/>
+          <field name="walking_speed_mps"/>
+        </group></group>
+        <group string="Estimated Walking Distance and Time"><group>
+          <field name="original_distance_m"/><field name="suggested_distance_m"/><field name="distance_saved_m"/><field name="saving_percentage"/>
+        </group><group><field name="original_walking_time_seconds"/><field name="suggested_walking_time_seconds"/>
+          <field name="estimated_time_saved_seconds"/><field name="selection_reason"/><field name="optimization_budget_status"/>
+        </group></group>
+        <notebook>
+          <page string="Original Route"><field name="stop_ids" domain="[('route_type','=','original')]" readonly="1">
+            <list create="0" edit="0" delete="0"><field name="sequence"/><field name="location_name_snapshot"/><field name="bin_code_snapshot"/><field name="arrival_distance_m"/><field name="cumulative_distance_m"/></list>
+          </field></page>
+          <page string="Suggested Route"><field name="stop_ids" domain="[('route_type','=','suggested')]" readonly="1">
+            <list create="0" edit="0" delete="0"><field name="sequence"/><field name="location_name_snapshot"/><field name="bin_code_snapshot"/><field name="arrival_distance_m"/><field name="cumulative_distance_m"/></list>
+          </field></page>
+          <page string="Detailed Operations"><field name="line_ids" readonly="1">
+            <list create="0" edit="0" delete="0"><field name="route_type"/><field name="stop_id"/><field name="original_input_position"/><field name="move_line_identity_snapshot"/><field name="product_name_snapshot"/><field name="reserved_quantity"/><field name="uom_name_snapshot"/><field name="source_location_snapshot"/><field name="destination_location_snapshot"/><field name="lot_name_snapshot"/><field name="source_package_snapshot"/><field name="destination_package_snapshot"/><field name="owner_snapshot"/></list>
+          </field></page>
+          <page string="Reservation Coverage"><div>Quantities are per stock move in its own unit. Only reserved quantities are routed.</div>
+            <field name="coverage_ids" readonly="1"><list create="0" edit="0" delete="0"><field name="move_identity_snapshot"/><field name="product_name_snapshot"/><field name="required_quantity"/><field name="reserved_quantity"/><field name="unreserved_quantity"/><field name="coverage_percentage"/><field name="uom_name_snapshot"/></list></field>
+          </page>
+          <page string="Walking Paths"><field name="leg_ids" readonly="1"><list create="0" edit="0" delete="0"><field name="route_type"/><field name="sequence"/><field name="source_node_snapshot"/><field name="destination_node_snapshot"/><field name="distance_m"/><field name="cumulative_distance_m"/></list></field></page>
+          <page string="Exceptions"><field name="exception_ids" readonly="1"/></page>
+          <page string="Revision Information"><group><field name="revision"/><field name="algorithm_version"/><field name="fingerprint_schema_version"/>
+            <field name="generated_by"/><field name="generated_at"/><field name="applied_by"/><field name="applied_at"/>
+            <field name="superseded_by_id"/><field name="superseded_at"/><field name="archived_by"/><field name="archived_at"/>
+            <field name="original_ordering_description"/><field name="input_fingerprint"/><field name="result_fingerprint"/>
+          </group></page>
+        </notebook>
+      </sheet>
+    </form></field>
+  </record>
+  <record id="view_route_stop_form" model="ir.ui.view">
+    <field name="name">gt.pick.route.stop.form</field><field name="model">gt.pick.route.stop</field>
+    <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group><field name="plan_id"/><field name="route_type"/><field name="sequence"/><field name="location_name_snapshot"/><field name="access_node_code_snapshot"/><field name="x_coordinate_snapshot"/><field name="y_coordinate_snapshot"/></group><field name="line_ids" readonly="1"><list create="0" edit="0" delete="0"><field name="original_input_position"/><field name="product_name_snapshot"/><field name="reserved_quantity"/><field name="uom_name_snapshot"/><field name="lot_name_snapshot"/></list></field></sheet></form></field>
+  </record>
+  <record id="view_route_leg_form" model="ir.ui.view">
+    <field name="name">gt.pick.route.leg.form</field><field name="model">gt.pick.route.leg</field>
+    <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group><field name="plan_id"/><field name="route_type"/><field name="sequence"/><field name="source_node_snapshot"/><field name="destination_node_snapshot"/><field name="distance_m"/></group><field name="ordered_node_path"/><field name="ordered_edge_path"/></sheet></form></field>
+  </record>
+  <record id="view_route_exception_list" model="ir.ui.view">
+    <field name="name">gt.pick.route.exception.list</field><field name="model">gt.pick.route.exception</field>
+    <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="plan_id"/><field name="picking_id"/><field name="code"/><field name="severity"/><field name="description"/><field name="correction_guidance"/><field name="detected_at"/></list></field>
+  </record>
+  <record id="view_route_exception_form" model="ir.ui.view">
+    <field name="name">gt.pick.route.exception.form</field><field name="model">gt.pick.route.exception</field>
+    <field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group><field name="plan_id"/><field name="picking_id"/><field name="code"/><field name="severity"/><field name="description"/><field name="correction_guidance"/><field name="detected_at"/></group></sheet></form></field>
+  </record>
+  <record id="action_route_plans" model="ir.actions.act_window"><field name="name">Route Plans / History</field><field name="res_model">gt.pick.route.plan</field><field name="view_mode">list,form</field></record>
+  <record id="action_route_exceptions" model="ir.actions.act_window"><field name="name">Historical Route Exceptions</field><field name="res_model">gt.pick.route.exception</field><field name="view_mode">list,form</field></record>
+  <menuitem id="menu_route_plans" name="Route Plans" parent="menu_root" action="action_route_plans" sequence="20"/>
+  <menuitem id="menu_route_exceptions" name="Route Exceptions" parent="menu_root" action="action_route_exceptions" sequence="30"/>
+  <record id="view_picking_route_form" model="ir.ui.view">
+    <field name="name">stock.picking.route.form</field><field name="model">stock.picking</field><field name="inherit_id" ref="stock.view_picking_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//header" position="inside"><button name="action_generate_pick_route" type="object" string="Generate Picking Route" groups="gt_pick_route_sequencer.group_supervisor" invisible="state in ('draft','done','cancel')"/></xpath>
+      <xpath expr="//div[@name='button_box']" position="inside"><button name="action_pick_route_history" type="object" class="oe_stat_button" icon="fa-road" groups="gt_pick_route_sequencer.group_user"><field name="gt_route_plan_count" widget="statinfo" string="Route History"/></button></xpath>
+      <xpath expr="//sheet" position="inside"><group string="Pick Route Sequencer" groups="gt_pick_route_sequencer.group_user">
+        <field name="gt_route_eligibility_status"/><field name="gt_current_route_plan_id"/><field name="gt_route_freshness_status"/>
+        <field name="gt_route_original_distance_m" string="Original estimated walking distance (m)"/>
+        <field name="gt_route_suggested_distance_m" string="Suggested estimated walking distance (m)"/>
+        <field name="gt_route_distance_saved_m" string="Estimated walking distance saved (m)"/>
+        <field name="gt_route_estimated_time_saved" string="Estimated walking time saved (seconds)"/>
+        <button name="action_current_pick_route" type="object" string="Current Picking Route"/>
+        <button name="action_pick_route_exceptions" type="object" string="Route Exceptions"/>
+      </group></xpath>
+    </field>
+  </record>
+</odoo>
