@@ -205,9 +205,9 @@ class RouteVisualization(models.Model):
 
     def get_route_comparison(self):
         self._visual_access()
-        if self.state in ('draft', 'blocked'):
+        if self.state in ('draft', 'blocked') or not self.calculation_succeeded:
             role(self.env, 'supervisor')
-        if self.state == 'blocked':
+        if self.state == 'blocked' or not self.calculation_succeeded:
             return {'mode': 'blocked', 'exceptions': [
                 {'code': e.code, 'message': e.description, 'guidance': e.correction_guidance}
                 for e in self.exception_ids]}
@@ -233,7 +233,7 @@ class RouteVisualization(models.Model):
 
     def action_compare_routes(self):
         self._visual_access()
-        if self.state in ('draft', 'blocked'):
+        if self.state in ('draft', 'blocked') or not self.calculation_succeeded:
             role(self.env, 'supervisor')
         return action('route_comparison', self, _('Route Comparison'))
 

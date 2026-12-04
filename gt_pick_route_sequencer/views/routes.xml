@@ -29,12 +29,13 @@
       <header>
         <button name="action_apply_route" type="object" string="Apply Picking Route" class="oe_highlight" groups="gt_pick_route_sequencer.group_manager" invisible="state not in ('draft','applied')"/>
         <button name="action_compare_routes" type="object" string="Compare Routes" groups="gt_pick_route_sequencer.group_supervisor"/>
-        <button name="action_compare_routes" type="object" string="Compare Routes" groups="gt_pick_route_sequencer.group_user,!gt_pick_route_sequencer.group_supervisor" invisible="state in ('draft','blocked')"/>
+        <button name="action_compare_routes" type="object" string="Compare Routes" groups="gt_pick_route_sequencer.group_user,!gt_pick_route_sequencer.group_supervisor" invisible="not calculation_succeeded or state in ('draft','blocked')"/>
         <button name="action_open_picker_workstation" type="object" string="Open Picker Workstation" invisible="state != 'applied'"/>
         <button name="action_print_optimized_pick_list" type="object" string="Print Optimized Pick List" invisible="state != 'applied'"/>
-        <button name="action_print_historical_pick_list" type="object" string="Print Historical Reference" invisible="state not in ('applied','superseded','archived')"/>
+        <button name="action_print_historical_pick_list" type="object" string="Print Historical Reference" invisible="not calculation_succeeded or state not in ('applied','superseded','archived')"/>
         <button name="action_archive_route" type="object" string="Archive Revision" groups="gt_pick_route_sequencer.group_manager" invisible="state == 'archived'"/>
         <field name="state" widget="statusbar"/>
+        <field name="calculation_succeeded" invisible="1"/>
       </header>
       <sheet>
         <div class="alert alert-info" role="status">Stored calculation snapshot. Historical distances are estimates. Current picking instructions require an applied revision and a fresh source check.</div>

@@ -314,6 +314,9 @@ class TestDashboard(RouteCase):
         self.assertEqual(data['metrics']['saved_m'], 0)
         self.assertEqual(self.analytics().get_drilldown({}, 'blocked')['domain'][0][2], blocked.ids)
         blocked.action_archive_route()
+        self.assertEqual(blocked.get_route_comparison()['mode'], 'blocked')
+        with self.assertRaises(AccessError):
+            blocked.with_user(self.reader).get_route_comparison()
         self.assertEqual(self.analytics().get_dashboard()['metrics']['blocked'], 1)
         self.assertEqual(before, self.stock_snapshot(picking))
 
