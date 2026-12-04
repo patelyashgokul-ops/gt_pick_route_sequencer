@@ -8,7 +8,8 @@
     'price': 149.0,
     'currency': 'USD',
     'depends': ['stock', 'web'],
-    'website': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Pick%20Route%20Sequencer&body=Please%20provide%20a%20product%20demo%20of%20Pick%20Route%20Sequencer.',
+    'website': 'mailto:patelyash.gokul@gmail.com',
+    'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Pick%20Route%20Sequencer&body=Hello%20Golok%20Technology%2C%0A%0AI%20would%20like%20to%20schedule%20a%20demo%20of%0APick%20Route%20Sequencer.%0A%0APlease%20share%20the%20available%20demonstration%0Aoptions.%0A%0AThank%20you.',
     'data': [
         'security/groups.xml',
         'security/ir.access.csv',
