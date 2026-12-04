@@ -114,7 +114,7 @@ class Analytics(models.AbstractModel):
         # Honor independently tightened child rules before computing any count.
         for relation, model in (('stop_ids', 'stop'), ('line_ids', 'line'), ('leg_ids', 'leg'),
                                 ('coverage_ids', 'coverage'), ('exception_ids', 'exception')):
-            base &= ~Domain(relation, 'any!', ~self.env['gt.pick.route.' + model]._access_domain('read'))
+            base &= ~Domain(relation, 'any!', ~self.env['gt.pick.route.' + model]._component_access_domain('read'))
         start, end = scope['start'], scope['end']
         # Select latest BEFORE warehouse filtering. Live state is deliberately
         # absent: archived/superseded publications retain genuine timestamps.

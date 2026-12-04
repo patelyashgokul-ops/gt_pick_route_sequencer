@@ -423,7 +423,16 @@ class RouteChild(models.AbstractModel):
 
     @api.model
     def _access_domain(self, operation):
-        return super()._access_domain(operation) & Domain('plan_id', 'any', self.env['gt.pick.route.plan']._access_domain('read'))
+        return self._component_access_domain(operation) & Domain('plan_id', 'any', self.env['gt.pick.route.plan']._access_domain('read'))
+
+    @api.model
+    def _component_access_domain(self, operation):
+        """Own effective ACL/rules; parent access is enforced by the caller.
+
+        Analytics checks parent access once rather than repeating the same
+        stock hierarchy inside each child exclusion subquery.
+        """
+        return super()._access_domain(operation)
 
     def _matches(self, expected):
         self.ensure_one()
