@@ -105,7 +105,8 @@ class Analytics(models.AbstractModel):
         if not companies or not set(companies) <= set(self.env.companies.filtered('active').ids):
             raise AccessError('Requested reporting scope is not authorized.')
         warehouse_ids = identifiers('warehouse_ids', [])
-        warehouses = self.env['stock.warehouse'].search([('company_id', 'in', companies)])
+        # Archived live warehouses retain authorized historical publications.
+        warehouses = self.env['stock.warehouse'].with_context(active_test=False).search([('company_id', 'in', companies)])
         if not set(warehouse_ids) <= set(warehouses.ids):
             raise AccessError('Requested reporting scope is not authorized.')
         timezone_name = self.env.user.tz or 'UTC'

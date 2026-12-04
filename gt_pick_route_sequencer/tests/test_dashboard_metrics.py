@@ -245,6 +245,7 @@ class TestDashboard(RouteCase):
         picking.unlink()
         second.action_cancel()
         second.unlink()
+        self.warehouse.with_user(self.manager).write({'active': False})
         self.assertEqual(self.analytics(self.supervisor).get_dashboard()['metrics']['publications'], 0)
         self.assertEqual(set(self.analytics().get_drilldown({}, 'savings')['domain'][0][2]), {plan.id, other_plan.id})
         self.env['ir.access'].create({'name': 'Dashboard restricted child',
