@@ -1,4 +1,4 @@
-import { Component, onMounted, onWillDestroy, useState } from "@odoo/owl";
+import { Component, onMounted, onWillDestroy, proxy, t, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -10,13 +10,13 @@ const PREFIX = "gt_pick_route_sequencer.";
 const CHECK_INTERVAL = 45_000;
 
 class RouteScreen extends Component {
-    static props = ["*"];
+    props = useProps({ action: t.object() });
 
     setup() {
         this.recordId = this.props.action.params?.recordId;
         this.data = useRouteData(this.recordId);
         this.notification = useService("notification");
-        this.state = useState({ payload: null, error: "", loading: true, busy: false });
+        this.state = proxy({ payload: null, error: "", loading: true, busy: false });
         this.request = 0;
         this.destroyed = false;
         onWillDestroy(() => {
@@ -101,8 +101,8 @@ class MapScreen extends RouteScreen {
 
     setup() {
         super.setup();
-        this.view = useState({ x: 0, y: 0, zoom: 1 });
-        this.map = useState({ mode: "both", labels: true, kind: "suggested", original: 1, suggested: 1 });
+        this.view = proxy({ x: 0, y: 0, zoom: 1 });
+        this.map = proxy({ mode: "both", labels: true, kind: "suggested", original: 1, suggested: 1 });
     }
 
     zoomIn() { setZoom(this.view, this.view.zoom * 1.25); }
@@ -174,7 +174,7 @@ class PickerWorkstation extends RouteScreen {
 
     setup() {
         super.setup();
-        this.reader = useState({ index: 0, query: "", expanded: true, lastCheck: "", recovery: null });
+        this.reader = proxy({ index: 0, query: "", expanded: true, lastCheck: "", recovery: null });
         let timer;
         const recheckOnReturn = () => {
             if (!document.hidden && !this.state.loading) {

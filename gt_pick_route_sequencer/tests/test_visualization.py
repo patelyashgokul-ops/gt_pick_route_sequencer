@@ -120,3 +120,33 @@ class TestRoutePresentation(RouteCase):
             plan.get_route_comparison()
         with self.assertRaises(UserError):
             self.render('optimized', plan)
+
+    def test_repeated_shared_node_visits_and_zero_distance(self):
+        picking, layout = self.fixture()
+        draft = layout.env[layout._name].browse(layout.action_new_revision()['res_id'])
+        draft.bin_ids.write({'node_id': draft.start_node_id.id})
+        draft.action_activate()
+        first = picking.move_line_ids[0]
+        first.move_id.product_uom_qty = 2
+        self.env['stock.quant']._update_available_quantity(first.product_id, first.location_id, 1)
+        first.copy({'quantity': 1})
+        plan = self.generate(picking)
+        review = plan.get_route_comparison()
+        self.assertEqual(review['metrics']['originalM'], 0)
+        self.assertEqual(review['metrics']['suggestedM'], 0)
+        original = review['original']['stops']
+        suggested = review['suggested']['stops']
+        self.assertEqual([row['sequence'] for row in original], [1, 2, 3, 4])
+        self.assertEqual(original[0]['bin'], original[-1]['bin'])
+        self.assertEqual(len({row['bin']['node_id'] for row in original}), 1)
+        self.assertEqual(sum(len(row['lines']) for row in suggested), 4)
+        self.assertTrue(all(not leg['edges'] and len(leg['nodes']) == 1
+                            for leg in review['original']['legs']))
+        plan.action_apply_route()
+        self.assertIn('0.000', self.render('optimized', plan))
+        picking.action_cancel()
+        picking.unlink()
+        reference = plan.get_historical_route_reference()
+        self.assertEqual(reference['original'], review['original'])
+        with self.assertRaises(AccessError):
+            plan.with_user(self.reader).get_historical_route_reference()

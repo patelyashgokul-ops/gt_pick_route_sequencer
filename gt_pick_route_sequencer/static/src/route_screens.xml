@@ -31,7 +31,9 @@
             <button type="button" class="btn btn-outline-secondary" aria-label="Pan right" t-on-click="() => this.pan(1, 0)">→</button>
             <button type="button" class="btn btn-outline-secondary" aria-label="Pan up" t-on-click="() => this.pan(0, -1)">↑</button>
             <button type="button" class="btn btn-outline-secondary" aria-label="Pan down" t-on-click="() => this.pan(0, 1)">↓</button>
-            <label class="gt-checkbox"><input type="checkbox" t-model="map.labels"/> Node labels</label>
+            <label class="gt-checkbox">
+                <input type="checkbox" t-att-checked="map.labels" t-on-change="(event) => this.map.labels = event.target.checked"/> Node labels
+            </label>
         </div>
     </t>
 
@@ -115,8 +117,9 @@
                         <h2>Picking Sequence</h2>
                         <div class="gt-tools">
                             <label t-if="map.mode === 'both'">Sequence
-                                <select class="form-select" t-model="map.kind">
-                                    <option value="original">Original</option><option value="suggested">Suggested</option>
+                                <select class="form-select" t-on-change="(event) => this.map.kind = event.target.value">
+                                    <option value="original" t-att-selected="map.kind === 'original'">Original</option>
+                                    <option value="suggested" t-att-selected="map.kind === 'suggested'">Suggested</option>
                                 </select>
                             </label>
                             <label>Walking leg and arrival stop
@@ -227,7 +230,10 @@
                     <div class="gt-tools">
                         <button class="btn btn-outline-primary" t-att-disabled="reader.index === 0" t-on-click="() => this.jump(this.reader.index - 1)">Previous Stop</button>
                         <button class="btn btn-outline-primary" t-att-disabled="reader.index >= payload.suggested.stops.length - 1" t-on-click="() => this.jump(this.reader.index + 1)">Next Stop</button>
-                        <label>Find a stop <input type="search" class="form-control" t-model="reader.query" placeholder="Stop, location, or product"/></label>
+                        <label>Find a stop
+                            <input type="search" class="form-control" t-att-value="reader.query"
+                                   t-on-input="(event) => this.reader.query = event.target.value" placeholder="Stop, location, or product"/>
+                        </label>
                     </div>
                     <p t-if="!visibleStops.length" role="status">No stops match this search.</p>
                     <ol class="gt-picking-stops">

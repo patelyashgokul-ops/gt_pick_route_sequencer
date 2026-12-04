@@ -1,17 +1,17 @@
-import { Component, onWillDestroy, onWillUpdateProps, useRef } from "@odoo/owl";
+import { Component, onWillDestroy, onWillUpdateProps, signal, t, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { MAP_HEIGHT, MAP_WIDTH, arrowPath, legPath, projectGeometry, setZoom } from "./map_geometry";
 
 export class RouteMap extends Component {
     static template = "gt_pick_route_sequencer.RouteMap";
-    static props = {
-        title: String, kind: String, geometry: Object, route: { type: Object, optional: true },
-        view: Object, selection: { type: Number, optional: true }, labels: Boolean,
-        select: { type: Function, optional: true },
-    };
+    props = useProps({
+        title: t.string(), kind: t.string(), geometry: t.object(), route: t.object().optional(),
+        view: t.object(), selection: t.number().optional(), labels: t.boolean(),
+        select: t.function().optional(),
+    });
+    svg = signal.ref();
 
     setup() {
-        this.svg = useRef("map");
         this.pointers = new Map();
         this.updateDrawing(this.props);
         onWillUpdateProps((next) => {
@@ -54,7 +54,7 @@ export class RouteMap extends Component {
     }
 
     mapPoint(x, y) {
-        const inverse = this.svg.el.getScreenCTM().inverse();
+        const inverse = this.svg().getScreenCTM().inverse();
         return new DOMPoint(x, y).matrixTransform(inverse);
     }
 
@@ -67,7 +67,7 @@ export class RouteMap extends Component {
         if (event.button !== 0 || event.target.closest("[data-route-marker]")) {
             return;
         }
-        this.svg.el.setPointerCapture(event.pointerId);
+        this.svg().setPointerCapture(event.pointerId);
         this.pointers.set(event.pointerId, [event.clientX, event.clientY]);
     }
 
