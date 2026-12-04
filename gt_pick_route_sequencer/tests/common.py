@@ -1,4 +1,4 @@
-﻿from odoo.tests import TransactionCase, tagged
+from odoo.tests import TransactionCase, tagged
 from odoo.tests.common import new_test_user
 
 
@@ -11,6 +11,10 @@ class RouteCase(TransactionCase):
         cls.reader=new_test_user(cls.env,login='route_reader_test',groups='gt_pick_route_sequencer.group_user')
         cls.supervisor=new_test_user(cls.env,login='route_supervisor_test',groups='gt_pick_route_sequencer.group_supervisor')
         cls.warehouse=cls.env['stock.warehouse'].search([('company_id','=',cls.env.company.id)],limit=1)
+        cls.company_a=cls.env.company
+        cls.company_b=cls.env['res.company'].create({'name':'Fixture Company B'})
+        cls.warehouse_a2=cls.env['stock.warehouse'].create({'name':'Fixture A2','code':'FXA2','company_id':cls.company_a.id})
+        cls.warehouse_b1=cls.env['stock.warehouse'].with_company(cls.company_b).create({'name':'Fixture B1','code':'FXB1','company_id':cls.company_b.id})
 
     def layout(self, code='TEST'):
         return self.env['gt.pick.route.layout'].with_user(self.manager).create({'name':'Test layout','code':code,'company_id':self.env.company.id,'warehouse_id':self.warehouse.id})

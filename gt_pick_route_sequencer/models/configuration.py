@@ -37,6 +37,10 @@ class Guard(models.AbstractModel):
             raise ValidationError(_('Distance is derived from endpoint geometry.'))
         if self._name == 'gt.pick.route.node' and any(k in vals and (vals[k] is None or vals[k] is False) for k in ('x_coordinate','y_coordinate')):
             raise ValidationError(_('Explicit coordinates are required; use numeric zero.'))
+        if self._name == 'gt.pick.route.node':
+            vals = dict(vals)
+            for key in ('x_coordinate','y_coordinate'):
+                if key in vals: vals[key] = round(vals[key], 3)
         if vals.get('layout_id'):
             self.env['gt.pick.route.layout'].browse(vals['layout_id'])._guard()
         result = super().write(vals)
@@ -244,6 +248,7 @@ class Node(models.Model):
     def create(self, vals_list):
         if any(any(k not in v or v[k] is None or v[k] is False for k in ('x_coordinate','y_coordinate')) for v in vals_list):
             raise ValidationError(_('Explicit X/Y coordinates are required; zero is valid.'))
+        vals_list = [dict(v, x_coordinate=round(v['x_coordinate'],3), y_coordinate=round(v['y_coordinate'],3)) for v in vals_list]
         return super().create(vals_list)
 
     @api.constrains('x_coordinate','y_coordinate','aisle_id','layout_id')

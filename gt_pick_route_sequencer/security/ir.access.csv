@@ -1,0 +1,16 @@
+id,name,model_id,group_id/id,operation,domain
+access_layout_user,Route layout user,gt.pick.route.layout,group_user,r,
+access_layout_manager,Route layout manager,gt.pick.route.layout,group_manager,crud,
+rule_layout_company,Route layout allowed companies,gt.pick.route.layout,,crud,"[('company_id','in',company_ids)]"
+access_aisle_user,Route aisle user,gt.pick.route.aisle,group_user,r,
+access_aisle_manager,Route aisle manager,gt.pick.route.aisle,group_manager,crud,
+rule_aisle_company,Route aisle allowed companies,gt.pick.route.aisle,,crud,"[('company_id','in',company_ids)]"
+access_node_user,Route node user,gt.pick.route.node,group_user,r,
+access_node_manager,Route node manager,gt.pick.route.node,group_manager,crud,
+rule_node_company,Route node allowed companies,gt.pick.route.node,,crud,"[('company_id','in',company_ids)]"
+access_edge_user,Route edge user,gt.pick.route.edge,group_user,r,
+access_edge_manager,Route edge manager,gt.pick.route.edge,group_manager,crud,
+rule_edge_company,Route edge allowed companies,gt.pick.route.edge,,crud,"[('company_id','in',company_ids)]"
+access_bin_user,Route bin user,gt.pick.route.bin,group_user,r,
+access_bin_manager,Route bin manager,gt.pick.route.bin,group_manager,crud,
+rule_bin_company,Route bin allowed companies,gt.pick.route.bin,,crud,"[('company_id','in',company_ids)]"
