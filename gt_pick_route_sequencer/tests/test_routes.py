@@ -10,6 +10,49 @@ from ..services import engine
 
 
 class TestPickingRoutes(RouteCase):
+    def test_route_actions_have_no_standard_database_writes(self):
+        """Audit every available stock/cost/ledger table, including no-op writes.
+
+        Test-only triggers live in the disposable transaction and are rolled
+        back by TransactionCase. No optional accounting module is installed.
+        """
+        from psycopg2 import sql
+        picking, _ = self.fixture()
+        products = picking.move_ids.product_id.with_env(self.env)
+        products.write({'standard_price': 27.5})
+        self.env.flush_all()
+        costs = products.read(['standard_price'])
+        models = ['stock.picking', 'stock.move', 'stock.move.line', 'stock.quant',
+                  'stock.location', 'stock.warehouse', 'stock.picking.type', 'stock.lot',
+                  'stock.package', 'stock.package.history', 'product.product',
+                  'product.template', 'uom.uom', 'stock.valuation.layer',
+                  'account.move', 'account.move.line']
+        tables = sorted({self.env[name]._table for name in models
+                         if name in self.env.registry and self.env[name]._auto})
+        self.cr.execute('CREATE TEMP TABLE gt_route_write_audit (table_name TEXT, operation TEXT) ON COMMIT DROP')
+        self.cr.execute('''CREATE FUNCTION pg_temp.gt_route_audit_write() RETURNS trigger
+            LANGUAGE plpgsql AS $$ BEGIN
+                INSERT INTO pg_temp.gt_route_write_audit VALUES (TG_TABLE_NAME, TG_OP);
+                RETURN NULL;
+            END $$''')
+        for table in tables:
+            self.cr.execute(sql.SQL('CREATE TRIGGER gt_route_test_write_audit AFTER INSERT OR UPDATE OR DELETE ON {} '
+                                    'FOR EACH STATEMENT EXECUTE FUNCTION pg_temp.gt_route_audit_write()').format(sql.Identifier(table)))
+        plan = self.generate(picking)
+        self.env.flush_all()
+        self.cr.execute('SELECT table_name, operation FROM pg_temp.gt_route_write_audit')
+        self.assertEqual(self.cr.fetchall(), [], 'Route generation wrote standard stock/cost/accounting tables')
+        plan.action_apply_route()
+        self.env.flush_all()
+        self.cr.execute('SELECT table_name, operation FROM pg_temp.gt_route_write_audit')
+        self.assertEqual(self.cr.fetchall(), [], 'Route publication wrote standard stock/cost/accounting tables')
+        self.assertEqual(products.read(['standard_price']), costs)
+        # Positive control proves that a real stock change is observed.
+        picking.do_unreserve()
+        self.env.flush_all()
+        self.cr.execute('SELECT DISTINCT table_name FROM pg_temp.gt_route_write_audit')
+        self.assertIn('stock_move_line', {row[0] for row in self.cr.fetchall()})
+
     def fixture(self, operation=None):
         manager = self.manager
         layout = self.layout()
@@ -591,6 +634,37 @@ class TestPickingRoutes(RouteCase):
 
 
 class TestEngine(RouteCase):
+    def test_canonical_fingerprint_preserves_precision_and_order(self):
+        self.assertEqual(engine.digest({'a': 1, 'b': 2}), engine.digest({'b': 2, 'a': 1}))
+        self.assertNotEqual(engine.digest({'quantity': 0.1234561}), engine.digest({'quantity': 0.1234562}))
+        self.assertNotEqual(engine.digest({'lines': [1, 2, 1]}), engine.digest({'lines': [1, 1, 2]}))
+        self.assertNotEqual(engine.digest({'quantity': 1, 'uom_factor': 12}), engine.digest({'quantity': 1, 'uom_factor': 1}))
+
+    def test_exact_supported_engine_boundaries(self):
+        nodes = [{'id': i, 'code': str(i), 'x': i, 'y': 0} for i in range(5000)]
+        pairs = [(i, i + 1) for i in range(4999)]
+        pairs += [(i, i + 2) for i in range(4998)] + [(i, i + 3) for i in range(3)]
+        source = {'layout': {
+            'nodes': nodes, 'edges': [{'id': i + 1, 'from': a, 'to': b, 'mm': (b - a) * 1000}
+                                    for i, (a, b) in enumerate(pairs)],
+            'bins': [{'location_id': i + 1, 'location_name': str(i), 'node_id': i, 'priority': 10}
+                     for i in range(200)], 'start': 0, 'finish': 0, 'speed': 1},
+            'lines': [{'id': i + 1, 'position': i + 1, 'source_location_id': i % 200 + 1}
+                      for i in range(5000)]}
+        self.assertEqual(len(source['layout']['edges']), 10000)
+        result = engine.calculate(source)
+        self.assertEqual(result['eligible_line_count'], 5000)
+        self.assertEqual(result['unique_location_count'], 200)
+        self.assertLessEqual(result['suggested']['mm'], result['original']['mm'])
+        self.assertLessEqual(result['budget']['evaluations'], engine.MAX_EVALUATIONS)
+        for key, addition in [('nodes', {'id': 5000}), ('edges', {'id': 10001})]:
+            with self.subTest(over_limit=key):
+                source['layout'][key].append(addition)
+                with self.assertRaises(engine.RouteError) as failure:
+                    engine.calculate(source)
+                self.assertEqual(failure.exception.code, 'CALCULATION_LIMIT_EXCEEDED')
+                source['layout'][key].pop()
+
     def test_randomized_paths_against_independent_floyd_warshall(self):
         generator = random.Random(5503)
         for case in range(30):
