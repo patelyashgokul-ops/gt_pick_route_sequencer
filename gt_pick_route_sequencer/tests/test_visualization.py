@@ -35,7 +35,8 @@ class TestRoutePresentation(RouteCase):
         self.assertEqual((review['metrics']['originalM'], review['metrics']['suggestedM']), (60, 40))
         plan.action_apply_route()
         draft = layout.env[layout._name].browse(layout.action_new_revision()['res_id'])
-        draft.node_ids.filtered(lambda row: row.code == 'B').x_coordinate = 14
+        isolated = self.node(draft, 'Disconnected', -3, 7)
+        draft.bin_ids.filtered(lambda row: row.location_id.name == 'B').node_id = isolated
         draft_preview = draft.get_layout_preview()
         self.assertTrue(draft_preview['warnings'])
         self.assertEqual(draft_preview['identity']['state'], 'draft')
@@ -46,8 +47,14 @@ class TestRoutePresentation(RouteCase):
     def test_current_reports_exact_rows_and_read_only(self):
         picking, layout = self.fixture()
         line = picking.move_line_ids[0]
-        line.product_id.write({'name': 'Label <script>alert(3)</script>', 'default_code': 'P4-REF'})
+        line.product_id.with_env(self.env).write({'name': 'Label <script>alert(3)</script>', 'default_code': 'P4-REF'})
         line.quantity = 0.5
+        lot = self.env['stock.lot'].create({'name': 'P4 Tracking Detail', 'product_id': line.product_id.id,
+                                            'company_id': picking.company_id.id})
+        package = self.env['stock.package'].create({'name': 'P4 Source Package'})
+        destination = self.env['stock.package'].create({'name': 'P4 Destination Package'})
+        owner = self.env['res.partner'].create({'name': 'P4 Owner'})
+        line.write({'lot_id': lot.id, 'package_id': package.id, 'result_package_id': destination.id, 'owner_id': owner.id})
         plan = self.generate(picking)
         plan.action_apply_route()
         before = self.stock_snapshot(picking)
@@ -64,6 +71,8 @@ class TestRoutePresentation(RouteCase):
         self.assertIn('Optimized Pick List', report)
         self.assertIn('Partial reservation', report)
         self.assertIn('P4-REF', report)
+        for label in (lot.name, package.name, destination.name, owner.name):
+            self.assertIn(label, report)
         self.assertIn('&lt;script&gt;alert(3)&lt;/script&gt;', report)
         self.assertNotIn('<script>alert(3)</script>', report)
         self.assertIn('HISTORICAL ROUTE', self.render('historical', reader, {'historical': False}))
