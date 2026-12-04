@@ -10,6 +10,6 @@ An aisle groups locations. A bin maps an actual internal location within the war
 
 Select active start and finish nodes and set walking speed between 0.1 and 3 metres/second. All active nodes and mapped access points must be connected to the start. Validate Layout provides findings; Layout Preview helps inspect geometry but does not replace validation.
 
-Activated and archived operational geometry is immutable. Use Create New Revision, adjust the draft, validate and activate it. Do not attempt imports or direct edits to bypass revision controls. A replacement layout makes earlier route inputs unsuitable for current use, while historical paths retain their stored geometry.
+Activated and archived operational geometry is immutable. Use Create New Revision, adjust the draft, validate and activate it. When moving connected nodes in a draft, remove affected connections first, move the nodes, then recreate valid connections; intermediate diagonal or zero-length connections are rejected. Do not attempt imports or direct edits to bypass revision controls. A replacement layout makes earlier route inputs unsuitable for current use, while historical paths retain their stored geometry.
 
 Bounds: 5,000 nodes, 10,000 edges/bins for configuration; generation permits 200 distinct picking bins and 5,000 eligible source lines. Complete path expansion and input/result size are bounded separately; see Limitations. A graph within count limits can still exceed route expansion limits.
