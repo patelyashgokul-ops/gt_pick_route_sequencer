@@ -296,9 +296,9 @@ class Layout(models.Model):
 
         if self.end_node_id.id not in seen: errors.append(_('Finish is inactive or unreachable.'))
 
-        for b in bins:
+        bins._relations()
 
-            b._relations()
+        for b in bins:
 
             if b.node_id.id not in seen: errors.append(_('Bin %s is inactive or disconnected.') % b.name)
 
@@ -631,13 +631,17 @@ class Bin(models.Model):
 
         super()._relations()
 
-        for r in self:
+        self.location_id.check_access('read')
 
-            r.location_id.check_access('read')
+        for warehouse, mappings in self.grouped('warehouse_id').items():
 
-            if not self.env['stock.location'].search_count([('id','=',r.location_id.id),('id','child_of',r.warehouse_id.view_location_id.id),('usage','=','internal'),'|',('company_id','=',False),('company_id','=',r.company_id.id)]):
+            valid = self.env['stock.location'].search([('id','in',mappings.location_id.ids),('id','child_of',warehouse.view_location_id.id),('usage','=','internal'),'|',('company_id','=',False),('company_id','=',warehouse.company_id.id)])
+
+            if set(valid.ids) != set(mappings.location_id.ids):
 
                 raise ValidationError(_('Use an internal location within this warehouse and company.'))
+
+        for r in self:
 
             if r.aisle_id and r.node_id.aisle_id!=r.aisle_id:
 
