@@ -260,4 +260,5 @@ class Analytics(models.AbstractModel):
         else:
             raise ValidationError('Unsupported drill-down.')
         return dict(type='ir.actions.act_window', name='Authorized route reporting records', res_model=model,
-                    view_mode='list,form', domain=[('id', 'in', ids)], context={'create': False, 'edit': False, 'delete': False})
+                    view_mode='list,form', views=[(False, 'list'), (False, 'form')],
+                    domain=[('id', 'in', ids)], context={'create': False, 'edit': False, 'delete': False})

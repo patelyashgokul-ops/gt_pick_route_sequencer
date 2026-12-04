@@ -264,7 +264,7 @@ class TestDashboard(RouteCase):
         self.assertEqual(data['metrics']['pickings'], 1)
         self.assertEqual(data['metrics']['exceptions'], 2)
         self.assertGreater(data['metrics']['saved_m'], 0)
-        plan._load_optional_demonstration()
+        plan.with_env(self.env)._load_optional_demonstration()
         self.assertEqual(self.analytics().get_dashboard({'warehouse_ids': [warehouse.id]})['metrics']['publications'], 2)
 
     def test_query_failure_is_not_zero_and_limit(self):
