@@ -1,0 +1,55 @@
+<templates xml:space="preserve">
+    <t t-name="gt_pick_route_sequencer.RouteMap">
+        <section t-attf-class="gt-route-map gt-map-{{props.kind}}">
+            <h3 t-esc="props.title"/>
+            <p t-if="!nodes.size" class="gt-empty">No configured walking nodes to display.</p>
+            <svg t-else="" xmlns="http://www.w3.org/2000/svg" t-ref="map" t-att-viewBox="viewBox"
+                 role="group" t-att-aria-label="props.title"
+                 t-on-wheel.prevent="wheel" t-on-pointerdown="pointerDown" t-on-pointermove="pointerMove"
+                 t-on-pointerup="pointerEnd" t-on-pointercancel="pointerEnd" t-on-lostpointercapture="pointerEnd">
+                <path class="gt-graph" t-att-d="edgePath"/>
+                <path t-if="routePath" class="gt-traversal" t-att-d="routePath"/>
+                <path t-if="directions" class="gt-arrows" t-att-d="directions"/>
+                <t t-set="highlight" t-value="selectedLeg"/>
+                <path t-if="highlight" class="gt-leg-selected" t-att-d="highlight.path"/>
+                <path t-if="highlight" class="gt-leg-arrows" t-att-d="highlight.arrows"/>
+                <t t-foreach="[...nodes.values()]" t-as="node" t-key="node.id">
+                    <circle t-att-class="{'gt-access-node': accessNodes.has(node.id), 'gt-disconnected': node.disconnected}"
+                            t-att-cx="node.screenX" t-att-cy="node.screenY" t-att-r="accessNodes.has(node.id) ? 4 : 2.5">
+                        <title><t t-esc="node.label || node.code"/><t t-if="node.aisle"> · <t t-esc="node.aisle"/></t></title>
+                    </circle>
+                    <text t-if="props.labels" class="gt-node-label" t-att-x="node.screenX + 7"
+                          t-att-y="node.screenY + 15" t-esc="node.code"/>
+                </t>
+                <t t-foreach="[[props.geometry.start, 'start'], [props.geometry.finish, 'finish']]" t-as="station" t-key="station[1]">
+                    <t t-if="station[0]" t-set="node" t-value="nodes.get(station[0].id)"/>
+                    <g t-if="station[0]" class="gt-station"
+                       t-att-transform="'translate(' + node.screenX + ' ' + node.screenY + ')'">
+                        <rect x="-9" t-att-y="station[1] === 'start' ? -42 : -62" width="18" height="17" rx="3"/>
+                        <text text-anchor="middle" t-att-y="station[1] === 'start' ? -30 : -50">
+                            <t t-if="station[1] === 'start'">S</t><t t-else="">F</t>
+                        </text>
+                    </g>
+                </t>
+                <g t-foreach="[...groups.values()]" t-as="group" t-key="group.key"
+                   class="gt-map-stop" t-att-class="{'gt-selected': group.stops.includes(props.selection)}"
+                   t-att-transform="'translate(' + group.node.screenX + ' ' + group.node.screenY + ')'"
+                   role="button" tabindex="0" data-route-marker="1" t-att-aria-label="markerLabel(group)"
+                   t-att-aria-pressed="group.stops.includes(props.selection) ? 'true' : 'false'"
+                   t-on-click="() => this.selectMarker(group)" t-on-keydown="(ev) => this.markerKey(ev, group)">
+                    <title t-esc="markerLabel(group)"/>
+                    <rect t-att-x="group.stops.length > 1 ? -19 : -13"
+                          y="-12" t-att-width="group.stops.length > 1 ? 38 : 26" height="24" rx="11"/>
+                    <text y="4" text-anchor="middle" t-esc="group.stops.includes(props.selection) ? props.selection :
+                          group.stops.length > 1 ? group.stops[0] + '+' : group.stops[0]"/>
+                </g>
+            </svg>
+            <div class="gt-map-legend">
+                <span t-if="props.kind === 'original'" class="gt-original-key">Dashed · Original traversal</span>
+                <span t-if="props.kind === 'suggested'" class="gt-suggested-key">Solid · Suggested traversal</span>
+                <span>S · Start</span><span>F · Finish</span><span>● · Mapped access point</span>
+                <span t-if="props.route">Grouped markers cycle through visits. The selected leg shows its direction.</span>
+            </div>
+        </section>
+    </t>
+</templates>

@@ -1,0 +1,102 @@
+<odoo>
+    <template id="optimized_pick_list">
+        <t t-call="gt_pick_route_sequencer.pick_list_document"/>
+    </template>
+    <template id="historical_pick_list">
+        <t t-call="gt_pick_route_sequencer.pick_list_document"/>
+    </template>
+    <template id="pick_list_document">
+        <t t-call="web.html_container">
+            <t t-foreach="documents" t-as="document">
+                <t t-set="route" t-value="document['route']"/>
+                <t t-set="identity" t-value="route['identity']"/>
+                <t t-set="metrics" t-value="route['metrics']"/>
+                <t t-set="issued" t-value="route['freshness']['checkedAt']"/>
+                <div class="header" style="border-bottom: 1px solid #333; padding-bottom: 5px; font-size: 11px">
+                    <img t-if="document['logo']" t-att-src="document['logo']" alt="Company logo"
+                         style="max-height: 24px; max-width: 115px; float: right"/>
+                    <strong t-out="identity['company']"/> · <span t-out="identity['warehouse']"/>
+                    <div t-if="historical"><strong>HISTORICAL ROUTE — REFERENCE ONLY</strong></div>
+                    <div t-else="">Optimized Pick List · <span t-out="identity['reference']"/></div>
+                </div>
+                <div class="article" t-att-data-oe-model="'gt.pick.route.plan'" t-att-data-oe-id="identity['id']">
+                    <div class="page" style="font-size: 11px; color: #171717; overflow-wrap: break-word; word-wrap: break-word">
+                        <h2 t-if="historical">Historical Picking Route — Reference Only</h2>
+                        <h2 t-else="">Optimized Pick List</h2>
+                        <p t-if="historical" style="border: 1px solid #333; padding: 8px; font-weight: bold">
+                            Reference only. Use standard Odoo picking for inventory execution.
+                            <span t-if="route['freshness']['status'] == 'stale'">Stale snapshot.</span>
+                            Lifecycle <span t-out="identity['state']"/>.
+                        </p>
+                        <p>
+                            <strong t-out="identity['reference']"/> · <span t-out="identity['operation']"/><br/>
+                            Route revision <span t-out="identity['revision']"/> · Layout revision <span t-out="identity['layoutRevision']"/><br/>
+                            Generated <span t-out="identity['generated']"/> UTC<br/>
+                            <t t-if="identity['published']">Applied <span t-out="identity['published']"/> UTC<br/></t>
+                            Issued <span t-out="issued"/> UTC
+                        </p>
+                        <p>
+                            Original <strong t-out="'%.3f' % metrics['originalM']"/> m ·
+                            Suggested <strong t-out="'%.3f' % metrics['suggestedM']"/> m ·
+                            Saved <strong t-out="'%.3f' % metrics['savedM']"/> m
+                            (<span t-out="'%.2f' % metrics['percent']"/>%)<br/>
+                            Estimated suggested walking time <span t-out="'%.1f' % metrics['suggestedSeconds']"/> s ·
+                            <span t-out="metrics['suggestedStops']"/> stops · <span t-out="metrics['eligibleLines']"/> reserved lines
+                        </p>
+                        <div t-if="any(row['partial'] for row in route['coverage'])" style="border: 1px solid #555; padding: 8px; margin-bottom: 10px">
+                            <strong>Partial reservation. Unreserved demand is excluded from picking instructions.</strong>
+                            <div t-foreach="route['coverage']" t-as="row" t-if="row['partial']">
+                                <span t-out="row['product_name']"/> — <span t-out="row['remaining']"/>
+                                <span t-out="row['uom_name']"/> unreserved
+                            </div>
+                        </div>
+                        <h4>Start · <span t-out="route['stations']['start']"/></h4>
+                        <table style="width: 100%; table-layout: fixed; border-collapse: collapse">
+                            <thead style="display: table-header-group">
+                                <tr style="border-bottom: 2px solid #333; text-align: left">
+                                    <th style="width: 29%; padding: 5px">Stop / location</th>
+                                    <th style="width: 51%; padding: 5px">Product / tracking</th>
+                                    <th style="width: 20%; padding: 5px; text-align: right">Reserved</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="route['suggested']['stops']" t-as="stop">
+                                    <t t-set="bin" t-value="stop['bin']"/>
+                                    <tr t-foreach="stop['lines']" t-as="line" style="border-bottom: 1px solid #aaa; page-break-inside: avoid; vertical-align: top">
+                                        <td style="padding: 6px 5px">
+                                            <strong>Stop <span t-out="stop['sequence']"/></strong>
+                                            <div t-out="bin['location_name']"/>
+                                            <div t-out="' / '.join(filter(None, (bin['aisle_code'], bin['rack_code'], bin['shelf_code'], bin['bin_code'])))"/>
+                                        </td>
+                                        <td style="padding: 6px 5px">
+                                            <strong t-out="line['product_name']"/>
+                                            <div t-if="line['product_code']">Ref <span t-out="line['product_code']"/></div>
+                                            <div t-if="line['lot_name']">Lot / serial <span t-out="line['lot_name']"/></div>
+                                            <div t-if="line['source_package']">Source package <span t-out="line['source_package']"/></div>
+                                            <div t-if="line['destination_package']">Destination package <span t-out="line['destination_package']"/></div>
+                                            <div t-if="line['owner']">Owner <span t-out="line['owner']"/></div>
+                                        </td>
+                                        <td style="padding: 6px 5px; text-align: right">
+                                            <strong t-out="line['quantity']"/> <span t-out="line['uom_name']"/>
+                                        </td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                        <h4 style="margin-top: 12px">Finish · <span t-out="route['stations']['finish']"/></h4>
+                    </div>
+                </div>
+                <div class="footer" style="font-size: 9px; border-top: 1px solid #333; padding-top: 4px">
+                    <div>
+                        <span t-out="identity['reference']"/> · Route revision <span t-out="identity['revision']"/> ·
+                        Issued <span t-out="issued"/> UTC
+                        <span t-if="report_type == 'pdf'" style="float: right">Page <span class="page"/> / <span class="topage"/></span>
+                    </div>
+                    <div t-if="historical"><strong>HISTORICAL ROUTE — REFERENCE ONLY</strong></div>
+                    <div t-else="">Verify current route validity in Odoo before using this document. Stock can change after issuance.</div>
+                    <div>Walking time is an estimate based on the configured walking speed.</div>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

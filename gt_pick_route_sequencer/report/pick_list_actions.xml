@@ -1,0 +1,31 @@
+<odoo>
+    <record id="paperformat_pick_list" model="report.paperformat">
+        <field name="name">Picking instructions A4</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">25</field>
+        <field name="margin_bottom">26</field>
+        <field name="margin_left">12</field>
+        <field name="margin_right">12</field>
+        <field name="header_spacing">7</field>
+        <field name="dpi">90</field>
+    </record>
+    <record id="action_report_optimized" model="ir.actions.report">
+        <field name="name">Optimized Pick List</field>
+        <field name="model">gt.pick.route.plan</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">gt_pick_route_sequencer.optimized_pick_list</field>
+        <field name="paperformat_id" ref="paperformat_pick_list"/>
+        <field name="attachment" eval="False"/>
+        <field name="attachment_use" eval="False"/>
+    </record>
+    <record id="action_report_historical" model="ir.actions.report">
+        <field name="name">Historical Picking Route — Reference Only</field>
+        <field name="model">gt.pick.route.plan</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">gt_pick_route_sequencer.historical_pick_list</field>
+        <field name="paperformat_id" ref="paperformat_pick_list"/>
+        <field name="attachment" eval="False"/>
+        <field name="attachment_use" eval="False"/>
+    </record>
+</odoo>

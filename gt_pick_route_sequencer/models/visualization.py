@@ -221,6 +221,8 @@ class RouteVisualization(models.Model):
         self._visual_access()
         try:
             snapshot = self._current_instructions()
+        except AccessError:
+            raise
         except UserError as error:
             return {'mode': 'unavailable', 'message': str(error),
                     'actions': {'historical': self.state in ('applied', 'archived', 'superseded'),
