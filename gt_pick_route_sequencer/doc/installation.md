@@ -12,6 +12,6 @@ PDFs require the report renderer supported by your Odoo deployment: the verifica
 
 A no-demo installation creates no sample layouts, route plans or reserved demo picking. Optional demo data belongs in a separate training database; it creates a dedicated warehouse, real sample stock reservations, applied history and a recorded exception.
 
-For updates, preserve the database and filestore, replace the addon directory, restart and run `-u gt_pick_route_sequencer --stop-after-init`. The retained version is 20.0.5.0.0 because the existing development implementation already includes a migration at that version. No earlier commercial release or unsupported major-version migration is claimed.
+For updates, preserve the database and filestore, replace the addon directory, restart and run `-u gt_pick_route_sequencer --stop-after-init`. Version 20.0.5.0.1 is a maintenance update to the existing 20.0.5.0.0 development baseline and preserves its reporting migration and historical snapshot schema. No earlier commercial release or unsupported major-version migration is claimed.
 
 Uninstalling may delete addon layouts and route history. Reinstallation is a fresh setup and is not a history recovery method.

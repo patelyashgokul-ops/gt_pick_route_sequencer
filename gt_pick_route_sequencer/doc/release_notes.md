@@ -1,4 +1,6 @@
-# Release notes — 20.0.5.0.0
+# Release notes — 20.0.5.0.1
+
+Phase 6 maintenance update after recovery of the original Phase 2 publisher contract: equal-distance candidates retain the actual baseline unless they reduce picking visits. Calculation input now rejects duplicate graph identities/connections, inactive or conflicting supplied scope metadata, invalid positions, nonpositive quantities and nonfinite numeric values before optimization. Historical schema-1 snapshots and previous algorithm-version identifiers remain readable; no historical snapshots are rewritten. Additional discovered engine tests cover these cases and original tie-breaking, endpoint, tracking and path requirements.
 
 Initial commercial candidate, continuing the existing Phase 1–5 implementation. The existing version and reporting migration are retained; the candidate is not renumbered backwards to 20.0.1.0.0. No earlier published version is asserted.
 

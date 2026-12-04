@@ -2,7 +2,7 @@
 
 Plan an individual picking sequence using configured warehouse walking paths and existing reserved stock. Compare the original sequence with a deterministic suggestion, review and apply revisions, view ordered instructions and print a pick list. Standard Inventory remains authoritative.
 
-Golok Technology · `gt_pick_route_sequencer` · 20.0.5.0.0 · USD 149 · OPL-1.
+Golok Technology · `gt_pick_route_sequencer` · 20.0.5.0.1 · USD 149 · OPL-1.
 Supports Odoo 20 Community with `stock` and `web`; no Enterprise module or external routing API is required.
 
 Start with [Installation](doc/installation.md), then [Quick start](doc/quick_start.md).
