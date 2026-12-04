@@ -1,7 +1,7 @@
 """QWeb rendering contexts. Each registered report has a fixed access mode."""
 from odoo import _, models
 from odoo.exceptions import UserError
-from odoo.tools import image_data_uri
+from odoo.tools.image import image_data_uri
 
 from .visualization import MODULE
 

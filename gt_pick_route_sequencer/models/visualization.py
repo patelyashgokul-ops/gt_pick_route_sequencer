@@ -128,6 +128,8 @@ class RouteVisualization(models.Model):
             locations.update(b['location_id'] for b in source['layout']['bins'])
         for model, ids in (
             ('stock.location', locations),
+            ('stock.move', {r['move_id'] for r in lines + coverage}),
+            ('stock.move.line', {r['id'] for r in lines}),
             ('product.product', {r['product_id'] for r in lines + coverage}),
             ('uom.uom', {r['uom_id'] for r in lines + coverage}),
             ('stock.lot', {r['lot_id'] for r in lines}),
