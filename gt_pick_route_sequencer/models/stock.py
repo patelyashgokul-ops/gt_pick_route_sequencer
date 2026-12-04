@@ -1,4 +1,4 @@
-﻿from odoo import api, fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 from .configuration import manager
 
@@ -32,11 +32,11 @@ class PickingType(models.Model):
         if 'gt_route_sequencing_enabled' in vals: manager(self.env)
         return super().write(vals)
 
-    @api.constrains('gt_route_sequencing_enabled','warehouse_id','code','default_location_src_id')
+    @api.constrains('gt_route_sequencing_enabled','warehouse_id','code','default_location_src_id','show_entire_packs')
     def _route_eligibility(self):
         for r in self.filtered('gt_route_sequencing_enabled'):
             w=r.warehouse_id
-            if not w or r.code not in ('internal','outgoing') or r==w.pack_type_id or r.default_location_src_id.usage!='internal':
+            if r.show_entire_packs or not w or r.code not in ('internal','outgoing') or r==w.pack_type_id or r.default_location_src_id.usage!='internal':
                 raise ValidationError(_('Enable only supported internal picking or outgoing operations with an internal warehouse source.'))
             if not self.env['stock.location'].search_count([('id','=',r.default_location_src_id.id),('id','child_of',w.view_location_id.id)]):
                 raise ValidationError(_('Source location must belong to the configured warehouse.'))
