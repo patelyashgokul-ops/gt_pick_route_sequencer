@@ -94,7 +94,9 @@ class PickingAdapter(models.AbstractModel):
         layout.bin_ids._relations()
         active_bins = layout.bin_ids.filtered('active')
         if not set(lines.location_id.ids) <= set(active_bins.location_id.ids):
-            fail('MISSING_BIN_MAPPING', 'Map every reserved source bin in the operational layout.')
+            missing = lines.location_id - active_bins.location_id
+            labels = ', '.join(missing[:10].mapped('display_name'))
+            fail('MISSING_BIN_MAPPING', 'No active bin mapping for: %s. Map these reserved source locations in the operational layout.' % labels)
         # Authorize all snapshot display sources before reading them; no sudo.
         for records in (lines.product_id, lines.uom_id, lines.lot_id, lines.package_id,
                         lines.result_package_id, lines.owner_id, moves.uom_id):

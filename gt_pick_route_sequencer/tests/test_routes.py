@@ -212,6 +212,10 @@ class TestPickingRoutes(RouteCase):
             self.assertIn('ROUTE_INTEGRITY_FAILURE', plan._check_route_freshness()['reason_codes'])
             with self.assertRaises(UserError):
                 plan.action_apply_route()
+        with closing(self.cr.savepoint()):
+            self.cr.execute('UPDATE gt_pick_route_plan SET warehouse_id=%s WHERE id=%s', [self.warehouse_a2.id, plan.id])
+            self.env.invalidate_all()
+            self.assertIn('ROUTE_INTEGRITY_FAILURE', plan._check_route_freshness()['reason_codes'])
         line = plan.line_ids[0]
         line.flush_recordset()
         self.cr.execute('UPDATE gt_pick_route_line SET reserved_quantity=99 WHERE id=%s', [line.id])
