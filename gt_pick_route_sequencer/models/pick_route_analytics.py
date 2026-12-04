@@ -17,8 +17,8 @@ LIMIT = 10000
 PRESETS = ('today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'custom')
 
 
-def reporting_dates(preset, today, start=None, end=None):
-    """Monday-first calendar periods; inclusive calendar end."""
+def reporting_dates(preset, today, start=None, end=None, week_start=0):
+    """Locale-first calendar periods; inclusive calendar end."""
     if preset == 'custom':
         try:
             first, last = fields.Date.to_date(start), fields.Date.to_date(end)
@@ -31,7 +31,7 @@ def reporting_dates(preset, today, start=None, end=None):
         day = today - timedelta(days=preset == 'yesterday')
         return day, day
     if preset in ('this_week', 'last_week'):
-        first = today - timedelta(days=today.weekday() + (7 if preset == 'last_week' else 0))
+        first = today - timedelta(days=(today.weekday() - week_start) % 7 + (7 if preset == 'last_week' else 0))
         return first, first + timedelta(days=6)
     first = today.replace(day=1)
     if preset == 'last_month':
@@ -114,12 +114,14 @@ class Analytics(models.AbstractModel):
         except pytz.UnknownTimeZoneError:
             timezone_name, timezone = 'UTC', pytz.UTC
         today = fields.Datetime.context_timestamp(self.with_context(tz=timezone_name), fields.Datetime.now()).date()
-        first, last = reporting_dates(preset, today, filters.get('start'), filters.get('end'))
+        lang = self.env['res.lang']._lang_get(self.env.user.lang or 'en_US')
+        week_start = int(lang.week_start or '1') - 1 if lang else 0
+        first, last = reporting_dates(preset, today, filters.get('start'), filters.get('end'), week_start)
         if last.year >= 9999 or (last - first).days > 3660:
             raise ValidationError('Choose a reporting interval of at most 3,661 calendar days with an end year below 9999.')
         return dict(company_ids=companies, warehouse_ids=warehouse_ids,
                     start=utc_boundary(first, timezone), end=utc_boundary(last + timedelta(days=1), timezone),
-                    first=first, last=last, timezone=timezone_name, warehouses=warehouses)
+                    first=first, last=last, timezone=timezone_name, week_start=week_start, warehouses=warehouses)
 
     @api.model
     def _bounded(self, model, domain, names, order='id'):
@@ -188,7 +190,7 @@ class Analytics(models.AbstractModel):
         weekly = (scope['last'] - scope['first']).days > 62
         buckets = defaultdict(list)
         for row in rows:
-            day = row['date'] - timedelta(days=row['date'].weekday()) if weekly else row['date']
+            day = row['date'] - timedelta(days=(row['date'].weekday() - scope['week_start']) % 7) if weekly else row['date']
             buckets[str(day)].append(row)
         trend = [dict(key=key, **totals(value)) for key, value in sorted(buckets.items())]
         warehouses = []
@@ -206,7 +208,8 @@ class Analytics(models.AbstractModel):
         return dict(version=1, generated_at=fields.Datetime.to_string(fields.Datetime.now()),
             scope={k: v for k, v in scope.items() if k not in ('warehouses', 'first', 'last', 'start', 'end')},
             interval=dict(start=str(scope['start']), end=str(scope['end']), first=str(scope['first']), last=str(scope['last']),
-                          week_start='Monday', grouping='week' if weekly else 'day'),
+                          week_start=('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')[scope['week_start']],
+                          grouping='week' if weekly else 'day'),
             companies=[dict(id=c.id, name=c.name) for c in self.env.companies.filtered('active')],
             warehouses=[dict(id=w.id, name=w.display_name, company_id=w.company_id.id) for w in scope['warehouses']],
             metrics=metrics, trend=trend, comparison=warehouses,
@@ -248,7 +251,7 @@ class Analytics(models.AbstractModel):
             if not isinstance(selector, str):
                 raise ValidationError('Invalid trend selector.')
             weekly = (scope['last'] - scope['first']).days > 62
-            ids = [r['id'] for r in rows if str(r['date'] - timedelta(days=r['date'].weekday()) if weekly else r['date']) == selector]
+            ids = [r['id'] for r in rows if str(r['date'] - timedelta(days=(r['date'].weekday() - scope['week_start']) % 7) if weekly else r['date']) == selector]
         elif kind == 'exceptions':
             model = 'gt.pick.route.exception'
             if selector is not None and (not isinstance(selector, list) or len(selector) != 2 or

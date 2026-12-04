@@ -104,6 +104,8 @@ class TestDashboard(RouteCase):
         }
         for preset, dates in expected.items():
             self.assertEqual(reporting_dates(preset, today), dates)
+        self.assertEqual(reporting_dates('this_week', today, week_start=6), (today, date(2024, 3, 16)))
+        self.assertEqual(reporting_dates('last_week', today, week_start=6), (date(2024, 3, 3), date(2024, 3, 9)))
         tz = pytz.timezone('America/New_York')
         for first, hours in [(date(2024, 3, 10), 23), (date(2024, 11, 3), 25)]:
             self.assertEqual((utc_boundary(first + timedelta(days=1), tz) - utc_boundary(first, tz)).total_seconds(), hours * 3600)
@@ -114,6 +116,8 @@ class TestDashboard(RouteCase):
         default = self.analytics().get_dashboard()
         self.assertEqual(default['scope']['company_ids'], [self.company_a.id])
         self.assertTrue(default['interval']['first'].endswith('-01'))
+        lang = self.env['res.lang']._lang_get(self.manager.lang)
+        self.assertEqual(default['scope']['week_start'], int(lang.week_start) - 1)
 
     def test_parameter_and_role_rejections(self):
         for user in (self.reader,):
