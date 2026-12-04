@@ -5,7 +5,7 @@ Odoo Proprietary License v1.0 (OPL-1)
 This software and associated files (the "Software") may only be used
 (executed, modified, executed after modifications) if you have purchased a
 valid license from the authors, typically via Odoo Apps, or if you have
-received a written agreement from the authors of the Software.
+received a written agreement from the authors of the Software (see the COPYRIGHT file).
 
 You may develop Odoo modules that use the Software as a library (typically
 by depending on it, importing it and using its resources), but without
