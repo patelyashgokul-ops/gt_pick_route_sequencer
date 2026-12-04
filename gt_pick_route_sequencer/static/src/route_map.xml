@@ -14,17 +14,20 @@
                 <path t-if="highlight" class="gt-leg-selected" t-att-d="highlight.path"/>
                 <path t-if="highlight" class="gt-leg-arrows" t-att-d="highlight.arrows"/>
                 <t t-foreach="[...nodes.values()]" t-as="node" t-key="node.id">
-                    <circle t-att-class="{'gt-access-node': accessNodes.has(node.id), 'gt-disconnected': node.disconnected}"
-                            t-att-cx="node.screenX" t-att-cy="node.screenY" t-att-r="accessNodes.has(node.id) ? 4 : 2.5">
-                        <title><t t-esc="node.label || node.code"/><t t-if="node.aisle"> · <t t-esc="node.aisle"/></t></title>
+                    <circle t-att-class="{'gt-access-node': mappings.has(node.id), 'gt-disconnected': node.disconnected}"
+                            t-att-cx="node.screenX" t-att-cy="node.screenY" t-att-r="mappings.has(node.id) ? 4 : 2.5">
+                        <title><t t-esc="node.label || node.code"/><t t-if="node.aisle"> · <t t-esc="node.aisle"/></t>
+                            <t t-if="mappings.has(node.id)"> · <t t-esc="mappings.get(node.id).join(', ')"/></t>
+                        </title>
                     </circle>
                     <text t-if="props.labels" class="gt-node-label" t-att-x="node.screenX + 7"
-                          t-att-y="node.screenY + 15" t-esc="node.code"/>
+                          t-att-y="node.screenY + 15" t-esc="locationLabel(node)"/>
                 </t>
                 <t t-foreach="[[props.geometry.start, 'start'], [props.geometry.finish, 'finish']]" t-as="station" t-key="station[1]">
                     <t t-if="station[0]" t-set="node" t-value="nodes.get(station[0].id)"/>
                     <g t-if="station[0]" class="gt-station"
                        t-att-transform="'translate(' + node.screenX + ' ' + node.screenY + ')'">
+                        <title><t t-if="station[1] === 'start'">Start</t><t t-else="">Finish</t> · <t t-esc="node.code"/></title>
                         <rect x="-9" t-att-y="station[1] === 'start' ? -42 : -62" width="18" height="17" rx="3"/>
                         <text text-anchor="middle" t-att-y="station[1] === 'start' ? -30 : -50">
                             <t t-if="station[1] === 'start'">S</t><t t-else="">F</t>
@@ -48,6 +51,7 @@
                 <span t-if="props.kind === 'original'" class="gt-original-key">Dashed · Original traversal</span>
                 <span t-if="props.kind === 'suggested'" class="gt-suggested-key">Solid · Suggested traversal</span>
                 <span>S · Start</span><span>F · Finish</span><span>● · Mapped access point</span>
+                <span t-if="props.kind === 'layout' and [...nodes.values()].some((node) => node.disconnected)">● · Unreachable node (amber)</span>
                 <span t-if="props.route">Grouped markers cycle through visits. The selected leg shows its direction.</span>
             </div>
         </section>

@@ -32,7 +32,7 @@
             <button type="button" class="btn btn-outline-secondary" aria-label="Pan up" t-on-click="() => this.pan(0, -1)">↑</button>
             <button type="button" class="btn btn-outline-secondary" aria-label="Pan down" t-on-click="() => this.pan(0, 1)">↓</button>
             <label class="gt-checkbox">
-                <input type="checkbox" t-att-checked="map.labels" t-on-change="(event) => this.map.labels = event.target.checked"/> Node labels
+                <input type="checkbox" t-att-checked="map.labels" t-on-change="(event) => this.map.labels = event.target.checked"/> Location labels
             </label>
         </div>
     </t>

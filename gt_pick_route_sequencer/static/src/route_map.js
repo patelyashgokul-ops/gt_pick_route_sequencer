@@ -28,7 +28,13 @@ export class RouteMap extends Component {
         this.routePath = props.route ? legPath(props.route.legs, this.nodes) : "";
         this.directions = props.route ? arrowPath(props.route.legs, this.nodes) : "";
         this.groups = new Map();
-        this.accessNodes = new Set(props.geometry.bins.map((bin) => bin.node_id));
+        this.mappings = new Map();
+        for (const bin of props.geometry.bins) {
+            if (!this.mappings.has(bin.node_id)) {
+                this.mappings.set(bin.node_id, []);
+            }
+            this.mappings.get(bin.node_id).push(bin.bin_code || bin.location_name.split("/").at(-1));
+        }
         for (const stop of props.route?.stops || []) {
             const node = this.nodes.get(stop.bin.node_id);
             // Distinct access nodes may also share the exact same coordinates.
@@ -100,6 +106,16 @@ export class RouteMap extends Component {
 
     markerLabel(group) {
         return _t("Picking stops %s", group.stops.join(", "));
+    }
+
+    locationLabel(node) {
+        const labels = this.mappings.get(node.id);
+        if (!labels) {
+            return node.code;
+        }
+        const label = labels[0];
+        const shortened = label.length > 24 ? `${label.slice(0, 23)}…` : label;
+        return labels.length > 1 ? `${shortened} +${labels.length - 1}` : shortened;
     }
 
     selectMarker(group) {
