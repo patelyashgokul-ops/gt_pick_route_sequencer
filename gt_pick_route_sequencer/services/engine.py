@@ -4,6 +4,7 @@ import hashlib
 import heapq
 import json
 import math
+import time
 from collections import Counter
 
 VERSION = '3.0.0'
@@ -28,13 +29,14 @@ def _fail(code, message):
     raise RouteError(code, message)
 
 
-def calculate(data):
+def calculate(data, *, measure=None):
     """Input schema is documented in route_input_contract.md. Distances use mm."""
+    started = time.perf_counter() if measure else None
     layout = data['layout']
     nodes = {n['id']: n for n in layout['nodes']}
     edges = {e['id']: e for e in layout['edges']}
     lines = data['lines']
-    if len(json.dumps(data, allow_nan=False)) > 32 * 1024 * 1024:
+    if len(json.dumps(data, allow_nan=False).encode('utf-8')) > 32 * 1024 * 1024:
         _fail('CALCULATION_LIMIT_EXCEEDED', 'Normalized input exceeds 32 MiB.')
     if not lines:
         _fail('NO_RESERVED_OPERATIONS', 'No positive reserved detailed operations.')
@@ -79,6 +81,9 @@ def calculate(data):
             if dest not in distance:
                 _fail('UNREACHABLE_STOP', 'A required picking stop or finish is unreachable.')
             paths[source, dest] = distance[dest]
+
+    if measure:
+        measure('graph_preparation_and_shortest_paths', time.perf_counter() - started)
 
     def cost(order):
         ns = [layout['start']] + [bins[x]['node_id'] for x in order] + [layout['finish']]
@@ -168,7 +173,7 @@ def calculate(data):
     result['saved_mm'] = result['original']['mm'] - result['suggested']['mm']
     result['saving_percentage'] = (100 * result['saved_mm'] / result['original']['mm']
                                    if result['original']['mm'] else 0)
-    if len(json.dumps(result, allow_nan=False)) > 32 * 1024 * 1024:
+    if len(json.dumps(result, allow_nan=False).encode('utf-8')) > 32 * 1024 * 1024:
         _fail('CALCULATION_LIMIT_EXCEEDED', 'Calculated snapshots exceed 32 MiB.')
     validate(data, result)
     return result
