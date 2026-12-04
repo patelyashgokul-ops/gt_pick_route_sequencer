@@ -1,0 +1,91 @@
+import { Component, onMounted, onWillDestroy, proxy, t, useProps } from "@odoo/owl";
+import { registry } from "@web/core/registry";
+import { useService } from "@web/core/utils/hooks";
+import { routeError } from "./route_data";
+
+export const KPI_CARDS = [
+    ["generated", "Routes Generated", "generated", ""],
+    ["publications", "Applied Publications", "publications", ""],
+    ["applied_pickings", "Pickings with Applied Routes", "applied_pickings", ""],
+    ["original_m", "Original Walking Distance", "savings", "m"],
+    ["suggested_m", "Suggested Walking Distance", "savings", "m"],
+    ["saved_m", "Estimated Distance Saved", "savings", "m"],
+    ["saved_seconds", "Estimated Walking Time Saved", "savings", "s"],
+    ["improvement", "Planned Distance Improvement", "savings", "%"],
+    ["blocked", "Recorded Blocked Attempts", "blocked", ""],
+    ["exceptions", "Planning Exceptions", "exceptions", ""],
+];
+
+export class RouteDashboard extends Component {
+    static template = "gt_pick_route_sequencer.Dashboard";
+    props = useProps({ action: t.object() });
+    setup() {
+        this.orm = useService("orm");
+        this.action = useService("action");
+        this.state = proxy({ payload: null, loading: true, error: "", period: "this_month",
+            company: "", warehouse: "", start: "", end: "" });
+        this.request = 0;
+        this.dead = false;
+        onMounted(() => this.load());
+        onWillDestroy(() => { this.dead = true; this.request++; });
+    }
+    cards = KPI_CARDS;
+    format(value) {
+        return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+    }
+    filters() {
+        const filters = { period: this.state.period };
+        if (this.state.company === "all") {
+            filters.company_ids = this.state.payload.companies.map((c) => c.id);
+        } else if (this.state.company) {
+            filters.company_ids = [Number(this.state.company)];
+        }
+        if (this.state.warehouse) filters.warehouse_ids = [Number(this.state.warehouse)];
+        if (filters.period === "custom") {
+            filters.start = this.state.start;
+            filters.end = this.state.end;
+        }
+        return filters;
+    }
+    async load() {
+        const token = ++this.request;
+        this.state.loading = true;
+        this.state.error = "";
+        try {
+            const filters = this.filters();
+            const payload = await this.orm.call("gt.pick.route.analytics", "get_dashboard", [filters]);
+            if (!this.dead && token === this.request) {
+                this.loadedFilters = filters;
+                this.state.payload = payload;
+                if (!this.state.company) this.state.company = String(payload.scope.company_ids[0]);
+            }
+        } catch (error) {
+            if (!this.dead && token === this.request) {
+                this.state.payload = null;
+                this.state.error = routeError(error);
+            }
+        } finally {
+            if (!this.dead && token === this.request) this.state.loading = false;
+        }
+    }
+    changeCompany(event) {
+        this.state.company = event.target.value;
+        this.state.warehouse = "";
+        this.load();
+    }
+    get maximumDistance() {
+        return Math.max(1, ...this.state.payload.trend.map((r) => r.original_m));
+    }
+    get maximumTime() {
+        return Math.max(1, ...this.state.payload.trend.map((r) => r.saved_seconds));
+    }
+    async drill(kind, selector = null) {
+        try {
+            const result = await this.orm.call("gt.pick.route.analytics", "get_drilldown", [this.loadedFilters, kind, selector]);
+            if (!this.dead) await this.action.doAction(result);
+        } catch (error) {
+            if (!this.dead) this.state.error = routeError(error);
+        }
+    }
+}
+registry.category("actions").add("gt_pick_route_sequencer.dashboard", RouteDashboard);
