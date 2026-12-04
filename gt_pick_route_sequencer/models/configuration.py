@@ -144,6 +144,7 @@ class Layout(models.Model):
 
     warehouse_id = fields.Many2one('stock.warehouse',required=True,ondelete='restrict',index=True)
 
+    # Native forms must omit lifecycle state from create; workflow actions own it.
     state = fields.Selection([('draft','Draft'),('active','Active'),('archived','Archived')],default='draft',required=True,readonly=True,copy=False)
 
     revision = fields.Integer(default=1,readonly=True,copy=False)
