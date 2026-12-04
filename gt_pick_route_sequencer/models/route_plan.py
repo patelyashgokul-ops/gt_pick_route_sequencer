@@ -149,6 +149,8 @@ class Plan(models.Model):
             plan.unique_location_count = result.get('unique_location_count', 0)
             plan.eligible_line_count = result.get('eligible_line_count', 0)
             plan.selection_reason = {'nearest_neighbour_2opt': 'Nearest neighbour with bounded 2-opt',
+                                     'already_efficient': 'Original baseline already efficient',
+                                     'equal_distance_fewer_visits': 'Equal walking distance with fewer picking visits',
                                      'baseline_fallback': 'Original baseline retained for safety'}.get(result.get('selection_reason'), '')
             budget = result.get('budget', {})
             plan.optimization_budget_status = '%s / %s comparisons; %s' % (

@@ -1,6 +1,6 @@
 {
     'name': 'Pick Route Sequencer',
-    'version': '20.0.5.0.0',
+    'version': '20.0.5.0.1',
     'author': 'Golok Technology',
     'support': 'patelyash.gokul@gmail.com',
     'category': 'Inventory/Inventory',

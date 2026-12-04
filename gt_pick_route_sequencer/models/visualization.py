@@ -168,6 +168,10 @@ class RouteVisualization(models.Model):
                             'guidance': e.correction_guidance} for e in self.exception_ids],
             'selectionReason': (_('Original baseline retained for safety')
                                 if result['selection_reason'] == 'baseline_fallback'
+                                else _('Original baseline already efficient')
+                                if result['selection_reason'] == 'already_efficient'
+                                else _('Equal walking distance with fewer picking visits')
+                                if result['selection_reason'] == 'equal_distance_fewer_visits'
                                 else _('Nearest neighbour with bounded 2-opt')),
             'budget': result['budget'],
             'actions': {'picking': self.picking_id.id or None,

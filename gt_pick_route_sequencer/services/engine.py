@@ -29,19 +29,64 @@ def _fail(code, message):
     raise RouteError(code, message)
 
 
+def _validate_input(data):
+    """Validate the private adapter contract before graph dictionaries lose identities.
+
+    ORM ownership, activation and reservation authorization remain in the trusted
+    adapter. Optional scope metadata is checked when supplied by an adapter.
+    """
+    layout, lines = data['layout'], data['lines']
+    for name in ('nodes', 'edges', 'bins'):
+        records = layout[name]
+        identity = 'location_id' if name == 'bins' else 'id'
+        if len({record[identity] for record in records}) != len(records):
+            _fail('INVALID_LAYOUT', 'Duplicate %s identities in the configured graph.' % name)
+    positions = [line['position'] for line in lines]
+    if (any(type(p) is not int or p < 1 for p in positions)
+            or positions != sorted(set(positions))):
+        _fail('INVALID_LINE_INPUT', 'Detailed-operation positions must be positive, unique and ordered.')
+    for line in lines:
+        for key in ('quantity', 'product_quantity'):
+            if key in line and (type(line[key]) not in (int, float)
+                                or not math.isfinite(line[key]) or line[key] <= 0):
+                _fail('INVALID_LINE_INPUT', 'Detailed operation %s has an invalid positive quantity.' % line['id'])
+    for node in layout['nodes']:
+        for key in ('x', 'y'):
+            if key in node and (type(node[key]) not in (int, float) or not math.isfinite(node[key])):
+                _fail('INVALID_LAYOUT', 'Walking node %s has invalid coordinates.' % node['id'])
+    pairs = set()
+    for edge in layout['edges']:
+        pair = tuple(sorted((edge['from'], edge['to'])))
+        if pair in pairs:
+            _fail('INVALID_LAYOUT', 'Duplicate bidirectional walking connection.')
+        pairs.add(pair)
+    for record in layout['nodes'] + layout['edges'] + layout['bins']:
+        if record.get('active') is False:
+            _fail('INVALID_LAYOUT', 'The graph contains inactive configuration.')
+        for key, layout_key in (('layout_id', 'id'), ('company_id', 'company_id'),
+                                ('warehouse_id', 'warehouse_id'), ('layout_revision', 'revision')):
+            if key in record and layout_key in layout and record[key] != layout[layout_key]:
+                _fail('INVALID_LAYOUT', 'Graph configuration scope or revision does not match the layout.')
+    try:
+        size = len(json.dumps(data, allow_nan=False).encode('utf-8'))
+    except (ValueError, TypeError):
+        _fail('INVALID_LINE_INPUT', 'Normalized route input contains invalid or nonfinite values.')
+    if size > 32 * 1024 * 1024:
+        _fail('CALCULATION_LIMIT_EXCEEDED', 'Normalized input exceeds 32 MiB.')
+
+
 def calculate(data, *, measure=None):
     """Input schema is documented in route_input_contract.md. Distances use mm."""
     started = time.perf_counter() if measure else None
     layout = data['layout']
-    nodes = {n['id']: n for n in layout['nodes']}
-    edges = {e['id']: e for e in layout['edges']}
     lines = data['lines']
-    if len(json.dumps(data, allow_nan=False).encode('utf-8')) > 32 * 1024 * 1024:
-        _fail('CALCULATION_LIMIT_EXCEEDED', 'Normalized input exceeds 32 MiB.')
     if not lines:
         _fail('NO_RESERVED_OPERATIONS', 'No positive reserved detailed operations.')
-    if len(lines) > MAX_LINES or len(nodes) > 5000 or len(edges) > 10000:
+    if len(lines) > MAX_LINES or len(layout['nodes']) > 5000 or len(layout['edges']) > 10000:
         _fail('CALCULATION_LIMIT_EXCEEDED', 'Supported limits: 5000 lines/nodes, 10000 edges.')
+    _validate_input(data)
+    nodes = {n['id']: n for n in layout['nodes']}
+    edges = {e['id']: e for e in layout['edges']}
     if len({l['id'] for l in lines}) != len(lines):
         _fail('ROUTE_INTEGRITY_FAILURE', 'Duplicate source move-line identity.')
     bins = {b['location_id']: b for b in layout['bins']}
@@ -50,12 +95,12 @@ def calculate(data, *, measure=None):
         _fail('MISSING_BIN_MAPPING', 'Map every reserved source location to an active walking node.')
     if len(locations) > MAX_STOPS:
         _fail('CALCULATION_LIMIT_EXCEEDED', 'At most 200 unique picking locations are supported.')
-    if not math.isfinite(layout['speed']) or not 0.1 <= layout['speed'] <= 3:
+    if type(layout['speed']) not in (int, float) or not math.isfinite(layout['speed']) or not 0.1 <= layout['speed'] <= 3:
         _fail('INVALID_LAYOUT', 'Walking speed must be between 0.1 and 3 metres/second.')
     graph = {n: [] for n in nodes}
     for e in edges.values():
         a, b, mm = e['from'], e['to'], e['mm']
-        if a not in nodes or b not in nodes or a == b or not isinstance(mm, int) or mm <= 0:
+        if a not in nodes or b not in nodes or a == b or type(mm) is not int or mm <= 0:
             _fail('INVALID_LAYOUT', 'Invalid walking connection.')
         graph[a].append((b, mm, e['id']))
         graph[b].append((a, mm, e['id']))
@@ -120,9 +165,14 @@ def calculate(data, *, measure=None):
                     break
             if improved or evaluations >= MAX_EVALUATIONS:
                 break
-    fallback = best > cost(original)
-    if fallback:
+    baseline_distance = cost(original)
+    fallback = best > baseline_distance
+    already_efficient = best == baseline_distance and len(suggested) >= len(original)
+    if fallback or already_efficient:
         suggested = original[:]
+    selection_reason = ('baseline_fallback' if fallback else 'already_efficient' if already_efficient
+                        else 'equal_distance_fewer_visits' if best == baseline_distance
+                        else 'nearest_neighbour_2opt')
 
     def snapshot(order, baseline=False):
         stops, legs, cumulative, cursor = [], [], 0, layout['start']
@@ -165,8 +215,8 @@ def calculate(data, *, measure=None):
 
     path_entries = [0]
     result = {'algorithm_version': VERSION, 'original': snapshot(original, True),
-              'suggested': snapshot(suggested, fallback),
-              'selection_reason': 'baseline_fallback' if fallback else 'nearest_neighbour_2opt',
+              'suggested': snapshot(suggested, fallback or already_efficient),
+              'selection_reason': selection_reason,
               'budget': {'evaluations': evaluations, 'limit': MAX_EVALUATIONS,
                          'exhausted': evaluations >= MAX_EVALUATIONS},
               'eligible_line_count': len(lines), 'unique_location_count': len(locations)}
@@ -195,7 +245,7 @@ def validate(data, result):
         actual = [line for s in stops for line in s['lines']]
         require(Counter(l['id'] for l in actual) == Counter(expected.keys()), 'Missing or duplicate eligible lines.')
         require(all(l == expected[l['id']] for l in actual), 'Changed stock line snapshot.')
-        if route_type == 'original' or result['selection_reason'] == 'baseline_fallback':
+        if route_type == 'original' or result['selection_reason'] in ('baseline_fallback', 'already_efficient'):
             require(actual == data['lines'], 'Changed baseline ordering.')
         require(len(legs) == len(stops) + 1, 'Missing walking legs.')
         cumulative, cursor = 0, data['layout']['start']
