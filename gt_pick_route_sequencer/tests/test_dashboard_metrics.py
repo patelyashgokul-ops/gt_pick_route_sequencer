@@ -211,8 +211,8 @@ class TestDashboard(RouteCase):
         try:
             self.env = self.env['stock.picking'].with_context(allowed_company_ids=[self.company_b.id]).with_company(self.company_b).env
             self.manager = b_manager.with_context(allowed_company_ids=[self.company_b.id]).with_company(self.company_b)
-            self.warehouse = self.warehouse_b1
-            self.company_a = self.company_b
+            self.warehouse = self.warehouse_b1.with_env(self.env)
+            self.company_a = self.company_b.with_env(self.env)
             picking, _ = self.fixture()
             picking.move_line_ids[0].quantity = 0.5
             plan = self.generate(picking)
@@ -234,14 +234,24 @@ class TestDashboard(RouteCase):
         picking, _ = self.fixture()
         plan = self.generate(picking)
         plan.action_apply_route()
+        for line in picking.move_line_ids:
+            self.env['stock.quant']._update_available_quantity(line.product_id, line.location_id, 1)
+        second = picking.copy()
+        second.action_confirm()
+        second.action_assign()
+        other_plan = self.generate(second)
+        other_plan.action_apply_route()
         picking.action_cancel()
         picking.unlink()
+        second.action_cancel()
+        second.unlink()
         self.assertEqual(self.analytics(self.supervisor).get_dashboard()['metrics']['publications'], 0)
-        self.assertEqual(self.analytics().get_drilldown({}, 'savings')['domain'][0][2], plan.ids)
+        self.assertEqual(set(self.analytics().get_drilldown({}, 'savings')['domain'][0][2]), {plan.id, other_plan.id})
         self.env['ir.access'].create({'name': 'Dashboard restricted child',
             'model_id': self.env['ir.model']._get_id('gt.pick.route.line'),
             'operation': 'r', 'domain': str([('plan_id', '!=', plan.id)])})
-        self.assertEqual(self.analytics().get_dashboard()['metrics']['publications'], 0)
+        self.assertEqual(self.analytics().get_dashboard()['metrics']['publications'], 1)
+        self.assertEqual(self.analytics().get_drilldown({}, 'savings')['domain'][0][2], other_plan.ids)
 
     def test_zero_and_weighted_formulas(self):
         self.assertEqual(totals([])['improvement'], 0)
