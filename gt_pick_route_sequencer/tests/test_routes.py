@@ -229,6 +229,20 @@ class TestPickingRoutes(RouteCase):
         picking.move_ids[0].product_uom_qty = 2
         plan = self.generate(picking)
         records_to_check = (plan, plan.stop_ids, plan.line_ids, plan.leg_ids, plan.coverage_ids, plan.exception_ids)
+        # Generic read/search of historical JSON must also obey more restrictive
+        # related stock and product rules, even when the picking remains visible.
+        for model, identity in [('stock.move.line', picking.move_line_ids[0].id),
+                                ('stock.move', picking.move_ids[0].id),
+                                ('product.product', picking.move_ids[0].product_id.id)]:
+            with self.subTest(restricted_model=model), closing(self.cr.savepoint()):
+                self.env['ir.access'].create({'name': 'Fixture related stock restriction',
+                                              'model_id': self.env['ir.model']._get_id(model),
+                                              'operation': 'crud', 'domain': "[('id','!=',%s)]" % identity})
+                picking.with_user(self.reader).check_access('read')
+                for record in records_to_check:
+                    with self.assertRaises(AccessError):
+                        record.with_user(self.reader).read(['id'])
+                    self.assertFalse(self.env[record._name].with_user(self.reader).search([('id', 'in', record.ids)]))
         self.env['ir.access'].create({'name': 'Fixture restrictive stock rule', 'model_id': self.env['ir.model']._get_id('stock.picking'),
                                       'operation': 'crud', 'domain': "[('id','!=',%s)]" % picking.id})
         for record in records_to_check:

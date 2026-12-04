@@ -110,10 +110,24 @@ class Plan(models.Model):
     def _access_domain(self, operation):
         base = super()._access_domain(operation)
         picking_domain = self.env['stock.picking']._access_domain('read')
+        # Historical JSON must not bypass tighter rules on still-live detailed
+        # operations or their display sources. Explicit trusted any! queries
+        # find forbidden relations; ordinary any would hide those very rows.
+        line_domain = self.env['stock.move.line']._access_domain('read')
+        for field, model in (
+            ('product_id', 'product.product'), ('uom_id', 'uom.uom'),
+            ('location_id', 'stock.location'), ('location_dest_id', 'stock.location'),
+            ('lot_id', 'stock.lot'), ('package_id', 'stock.package'),
+            ('result_package_id', 'stock.package'), ('owner_id', 'res.partner'),
+        ):
+            line_domain &= ~Domain(field, 'any!', ~self.env[model]._access_domain('read'))
+        move_domain = self.env['stock.move']._access_domain('read')
+        picking_domain &= ~Domain('move_ids', 'any!', ~move_domain)
+        picking_domain &= ~Domain('move_line_ids', 'any!', ~line_domain)
         access = Domain('picking_id', 'any', picking_domain)
         if self.env.user.has_group('gt_pick_route_sequencer.group_manager'):
             access |= Domain('picking_id', '=', False)
-        return base & access
+        return base & access & ~Domain('warehouse_id', 'any!', ~self.env['stock.warehouse']._access_domain('read'))
 
     @api.depends('result_snapshot', 'input_snapshot')
     def _metrics(self):
