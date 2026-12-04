@@ -1,4 +1,4 @@
-﻿from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from .common import RouteCase
 
 
@@ -251,3 +251,28 @@ class TestFoundation(RouteCase):
         start=time.monotonic(); l.action_validate(); elapsed=time.monotonic()-start
         self.assertEqual(l.validation_status,'valid')
         self.assertLess(elapsed,10,'251-node connectivity validation exceeded 10 seconds')
+
+    def test_standard_stock_workflow(self):
+        product=self.env['product.product'].create({'name':'Route Workflow Product','is_storable':True})
+        source=self.warehouse.lot_stock_id
+        self.env['stock.quant']._update_available_quantity(product,source,5)
+        picking=self.env['stock.picking'].create({'picking_type_id':self.warehouse.out_type_id.id,'location_id':source.id,'location_dest_id':self.env.ref('stock.stock_location_customers').id})
+        move=self.env['stock.move'].create({'product_id':product.id,'product_uom_qty':2,'uom_id':product.uom_id.id,'picking_id':picking.id,'location_id':source.id,'location_dest_id':picking.location_dest_id.id})
+        picking.action_confirm(); picking.action_assign()
+        self.assertEqual(picking.state,'assigned')
+        before=move.move_line_ids.read(['product_id','quantity','uom_id','location_id','location_dest_id','lot_id','owner_id','package_id','result_package_id'])
+        layout=self.connected(); layout.action_activate(); layout.action_new_revision()
+        self.assertEqual(before,move.move_line_ids.read(['product_id','quantity','uom_id','location_id','location_dest_id','lot_id','owner_id','package_id','result_package_id']))
+        move.picked=True
+        picking.button_validate()
+        self.assertEqual(picking.state,'done')
+
+    def test_unauthorized_child_create(self):
+        l=self.layout()
+        with self.assertRaises(AccessError): self.env['gt.pick.route.node'].with_user(self.reader).create({'layout_id':l.id,'name':'X','code':'X','x_coordinate':0,'y_coordinate':0})
+
+    def test_cross_company_bin(self):
+        l=self.layout(); n=self.node(l)
+        self.manager.write({'company_ids':[(4,self.company_b.id)]})
+        with self.assertRaises((AccessError,ValidationError)), self.cr.savepoint():
+            self.env['gt.pick.route.bin'].with_user(self.manager).with_context(allowed_company_ids=[self.company_a.id,self.company_b.id]).create({'name':'Foreign','layout_id':l.id,'node_id':n.id,'location_id':self.warehouse_b1.lot_stock_id.id})
